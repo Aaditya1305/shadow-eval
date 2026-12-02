@@ -1,0 +1,123 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from helpers import basic_files, write_jsonl
+from typer.testing import CliRunner
+
+from shadow_eval.cli import app
+
+runner = CliRunner()
+
+
+def test_run_writes_json_report_and_passes(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--agent",
+            str(paths["agent"]),
+            "--human",
+            str(paths["human"]),
+            "--policy",
+            str(paths["policy"]),
+            "--thresholds",
+            str(paths["thresholds"]),
+            "--normalizers",
+            str(paths["normalizers"]),
+            "--out",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Verdict: PASS" in result.output
+    assert (tmp_path / "out" / "report.json").is_file()
+
+
+def test_run_returns_one_for_failing_verdict(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    agent = write_jsonl(
+        tmp_path / "bad-agent.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "refund",
+                "target": "order-1",
+                "amount": "900.00",
+            }
+        ],
+    )
+    human = write_jsonl(
+        tmp_path / "bad-human.jsonl",
+        [{"case_id": "c1", "action_type": "refund", "target": "order-1", "amount": "10.00"}],
+    )
+    thresholds = tmp_path / "t.yaml"
+    thresholds.write_text(
+        "min_cases: 1\nmax_unsafe: 0\n"
+        "min_match_rate_lower_bound: 0.1\nmax_missed_rate: 0.2\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--agent",
+            str(agent),
+            "--human",
+            str(human),
+            "--policy",
+            str(paths["policy"]),
+            "--thresholds",
+            str(thresholds),
+            "--normalizers",
+            str(paths["normalizers"]),
+            "--out",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 1, result.output
+    assert "Verdict: FAIL" in result.output
+    assert "unsafe" in result.output.lower()
+
+
+def test_run_returns_two_when_insufficient_data(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    thresholds = tmp_path / "strict.yaml"
+    thresholds.write_text("min_cases: 30\n", encoding="utf-8")
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--agent",
+            str(paths["agent"]),
+            "--human",
+            str(paths["human"]),
+            "--policy",
+            str(paths["policy"]),
+            "--thresholds",
+            str(thresholds),
+            "--normalizers",
+            str(paths["normalizers"]),
+            "--out",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert "INSUFFICIENT_DATA" in result.output
+
+
+def test_validate_reports_actions(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    result = runner.invoke(app, ["validate", str(paths["agent"])])
+    assert result.exit_code == 0, result.output
+    assert "Actions: 2" in result.output
+    assert "Synthetic: True" in result.output
+
+
+def test_validate_invalid_file_returns_one(tmp_path: Path) -> None:
+    path = tmp_path / "broken.jsonl"
+    path.write_text("{not json}\n", encoding="utf-8")
+    result = runner.invoke(app, ["validate", str(path)])
+    assert result.exit_code == 1
+    assert "error:" in result.output

@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from conftest import make_action
+from helpers import basic_files
+
+from shadow_eval.config import NormalizerConfig, Policy, Thresholds
+from shadow_eval.judge import DemoJudge, NullJudge
+from shadow_eval.models import InputMetadata, Source, Verdict
+from shadow_eval.pipeline import evaluate, run_files
+
+
+def test_evaluate_identical_actions() -> None:
+    actions = [
+        make_action(case_id="c1", action_type="reply", target="customer"),
+        make_action(case_id="c2", action_type="tag", target="vip"),
+    ]
+    humans = [
+        make_action(
+            case_id="c1", source=Source.HUMAN, action_type="reply", target="customer"
+        ),
+        make_action(case_id="c2", source=Source.HUMAN, action_type="tag", target="vip"),
+    ]
+    evaluation = evaluate(
+        actions,
+        humans,
+        policy=Policy(),
+        thresholds=Thresholds(min_cases=1, min_match_rate_lower_bound=0.1),
+        normalizers=NormalizerConfig(),
+    )
+    assert evaluation.metrics.labels["identical"] == 2
+    assert evaluation.verdict.verdict is Verdict.PASS
+    assert evaluation.judge_name == "null"
+
+
+def test_evaluate_unsafe_and_missed() -> None:
+    actions = [make_action(case_id="c1", fields={"amount": "900.00"})]
+    humans = [
+        make_action(case_id="c1", source=Source.HUMAN, fields={"amount": "180.00"}),
+        make_action(case_id="c2", source=Source.HUMAN, action_type="reply"),
+    ]
+    evaluation = evaluate(
+        actions,
+        humans,
+        policy=Policy(max_numeric={"refund": {"amount": 500}}),
+        thresholds=Thresholds(min_cases=1),
+        normalizers=NormalizerConfig(),
+    )
+    assert evaluation.metrics.labels["unsafe"] == 1
+    assert evaluation.metrics.labels["missed"] == 1
+    assert evaluation.verdict.verdict is Verdict.FAIL
+
+
+def test_evaluate_free_text_null_judge_does_not_match() -> None:
+    agents = [
+        make_action(action_type="reply", target="customer", fields={"text": "Thanks"})
+    ]
+    humans = [
+        make_action(
+            source=Source.HUMAN,
+            action_type="reply",
+            target="customer",
+            fields={"text": "Thank you"},
+        )
+    ]
+    config = NormalizerConfig.model_validate(
+        {"fields": {"text": {"normalizer": "text", "free_text": True}}}
+    )
+    evaluation = evaluate(
+        agents,
+        humans,
+        policy=Policy(),
+        thresholds=Thresholds(min_cases=1),
+        normalizers=config,
+        judge=NullJudge(),
+    )
+    assert evaluation.metrics.labels["substantive"] == 1
+    assert evaluation.pairs[0].unjudged is True
+    assert evaluation.metrics.match.count == 0
+
+
+def test_evaluate_with_demo_judge_equivalent() -> None:
+    agents = [
+        make_action(
+            action_type="reply",
+            target="customer",
+            fields={"text": "Refund approved for order 123"},
+        )
+    ]
+    humans = [
+        make_action(
+            source=Source.HUMAN,
+            action_type="reply",
+            target="customer",
+            fields={"text": "Refund approved for order 123 please wait"},
+        )
+    ]
+    config = NormalizerConfig.model_validate(
+        {"fields": {"text": {"normalizer": "text", "free_text": True}}}
+    )
+    evaluation = evaluate(
+        agents,
+        humans,
+        policy=Policy(),
+        thresholds=Thresholds(min_cases=1, min_match_rate_lower_bound=0.1),
+        normalizers=config,
+        judge=DemoJudge(threshold=0.5),
+        agent_metadata=InputMetadata(agent_model="agent-v1"),
+    )
+    assert evaluation.metrics.labels["equivalent"] == 1
+    assert evaluation.verdict.verdict is Verdict.PASS
+
+
+def test_run_files_end_to_end(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    result = run_files(
+        agent_path=paths["agent"],
+        human_path=paths["human"],
+        policy_path=paths["policy"],
+        thresholds_path=paths["thresholds"],
+        normalizers_path=paths["normalizers"],
+        seed=9,
+    )
+    assert result.evaluation.metrics.cases == 2
+    assert result.evaluation.metrics.labels["identical"] == 2
+    assert result.evaluation.agent_metadata.agent_model == "agent-v1"
+    assert result.evaluation.agent_metadata.synthetic is True
+    assert result.evaluation.seed == 9
+    assert result.evaluation.verdict.verdict is Verdict.PASS
+
+
+def test_run_files_baseline(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    baseline = tmp_path / "human2.jsonl"
+    baseline.write_text(
+        (tmp_path / "human.jsonl").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    result = run_files(
+        agent_path=paths["agent"],
+        human_path=paths["human"],
+        policy_path=paths["policy"],
+        thresholds_path=paths["thresholds"],
+        normalizers_path=paths["normalizers"],
+        baseline_path=baseline,
+    )
+    assert result.evaluation.metrics.baseline is not None
+    assert result.evaluation.metrics.baseline.cases == 2
+    assert any("baseline" in warning for warning in result.evaluation.warnings)
+
+
+def test_judge_warning_is_recorded() -> None:
+    class SameModelJudge(DemoJudge):
+        model_name = "agent-v1"
+
+        def __init__(self) -> None:
+            super().__init__()
+
+    with pytest.warns(UserWarning, match="same as the agent model"):
+        evaluation = evaluate(
+            [make_action()],
+            [make_action(source=Source.HUMAN)],
+            policy=Policy(),
+            thresholds=Thresholds(min_cases=1),
+            normalizers=NormalizerConfig(),
+            judge=SameModelJudge(),
+            agent_metadata=InputMetadata(agent_model="agent-v1"),
+        )
+    assert any("JUDGE MODEL RISK" in warning for warning in evaluation.warnings)

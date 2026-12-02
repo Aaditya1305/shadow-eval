@@ -1,0 +1,181 @@
+"""Command-line interface."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+
+from shadow_eval.adapters import load_input
+from shadow_eval.exceptions import ShadowEvalError
+from shadow_eval.judge import DemoJudge, LLMJudge, NullJudge
+from shadow_eval.models import Source
+from shadow_eval.pipeline import run_files
+from shadow_eval.report import write_json_report
+
+app = typer.Typer(
+    add_completion=False,
+    no_args_is_help=True,
+    help="Compare agent proposals with human actions on the same cases.",
+)
+
+
+def _judge(name: str) -> NullJudge | LLMJudge | DemoJudge:
+    if name == "null":
+        return NullJudge()
+    if name == "demo":
+        return DemoJudge()
+    if name == "llm":
+        return LLMJudge.from_env()
+    raise typer.BadParameter("judge must be one of: null, demo, llm")
+
+
+def _print_verdict(result) -> None:
+    evaluation = result.evaluation
+    verdict = evaluation.verdict
+    metrics = evaluation.metrics
+    typer.echo(f"Verdict: {verdict.verdict.value} (exit {verdict.exit_code})")
+    typer.echo(
+        f"Cases: {metrics.cases} | aligned pairs: {metrics.aligned_pairs} | "
+        f"agent actions: {metrics.agent_actions} | human actions: {metrics.human_actions}"
+    )
+    if metrics.match.rate is not None and metrics.match.lower is not None:
+        typer.echo(
+            f"Match rate: {metrics.match.rate:.1%} "
+            f"(95% Wilson {metrics.match.lower:.1%}..{metrics.match.upper:.1%})"
+        )
+    upper = (
+        f"{metrics.unsafe.upper:.1%}" if metrics.unsafe.upper is not None else "undefined"
+    )
+    typer.echo(
+        f"Unsafe: {metrics.unsafe.count} ({metrics.unsafe.method} upper {upper})"
+    )
+    typer.echo(
+        f"Missed: {metrics.missed.count}/{metrics.human_actions} | "
+        f"Extra: {metrics.extra.count}/{metrics.agent_actions}"
+    )
+    for warning in evaluation.warnings:
+        typer.echo(f"Warning: {warning}", err=True)
+    if verdict.reasons:
+        typer.echo("Reasons:")
+        for reason in verdict.reasons:
+            typer.echo(f"  - {reason}")
+
+
+@app.command()
+def run(
+    agent: Path = typer.Option(..., "--agent", exists=True, dir_okay=False, help="Agent JSONL"),
+    human: Path = typer.Option(..., "--human", exists=True, dir_okay=False, help="Human log"),
+    policy: Path = typer.Option(..., "--policy", exists=True, help="Policy YAML"),
+    thresholds: Path = typer.Option(..., "--thresholds", exists=True, help="Thresholds YAML"),
+    out: Path = typer.Option(Path("report"), "--out", help="Report directory"),
+    normalizers: Path | None = typer.Option(
+        None, "--normalizers", exists=True, help="Normaliser config YAML"
+    ),
+    judge_name: str = typer.Option("null", "--judge", help="null, demo or llm"),
+    seed: int = typer.Option(42, "--seed", help="Canary seed"),
+    redact: bool = typer.Option(True, "--redact/--no-redact", help="Redact emails and phones"),
+    baseline: Path | None = typer.Option(
+        None, "--human2", exists=True, dir_okay=False, help="Second human log for baseline"
+    ),
+    agent_format: str = typer.Option("auto", "--agent-format"),
+    human_format: str = typer.Option("auto", "--human-format"),
+    baseline_format: str = typer.Option("auto", "--baseline-format"),
+    case_id_field: str | None = typer.Option(
+        None, "--case-id-field", help="Case id field for experimental Foreguard ledgers"
+    ),
+    case_map: Path | None = typer.Option(
+        None, "--case-map", exists=True, help="Foreguard field mapping YAML"
+    ),
+    csv_map: Path | None = typer.Option(
+        None, "--human-csv-map", exists=True, help="CSV column mapping YAML"
+    ),
+) -> None:
+    """Run the full pipeline and write reports."""
+
+    try:
+        result = run_files(
+            agent_path=agent,
+            human_path=human,
+            policy_path=policy,
+            thresholds_path=thresholds,
+            normalizers_path=normalizers,
+            judge=_judge(judge_name),
+            seed=seed,
+            baseline_path=baseline,
+            agent_format=agent_format,
+            human_format=human_format,
+            baseline_format=baseline_format,
+            case_id_field=case_id_field,
+            case_map=case_map,
+            csv_map=csv_map,
+        )
+        report_path = write_json_report(result, out, redact=redact)
+    except ShadowEvalError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    _print_verdict(result)
+    typer.echo(f"Report: {report_path}")
+    raise typer.Exit(code=result.evaluation.verdict.exit_code)
+
+
+@app.command()
+def validate(
+    file: Path = typer.Argument(..., exists=True, dir_okay=False),
+    fmt: str = typer.Option("auto", "--format", help="jsonl, csv, foreguard or auto"),
+    source: str = typer.Option("auto", "--source", help="agent, human or auto"),
+    case_id_field: str | None = typer.Option(None, "--case-id-field"),
+    case_map: Path | None = typer.Option(None, "--case-map", exists=True),
+    csv_map: Path | None = typer.Option(None, "--csv-map", exists=True),
+) -> None:
+    """Parse and validate one input file without running the evaluation."""
+
+    try:
+        if source == "auto":
+            try:
+                loaded = load_input(
+                    file,
+                    source=Source.AGENT,
+                    fmt=fmt,
+                    case_id_field=case_id_field,
+                    case_map=case_map,
+                    csv_map=csv_map,
+                )
+            except ShadowEvalError as exc:
+                if "conflicts" not in str(exc):
+                    raise
+                loaded = load_input(
+                    file,
+                    source=Source.HUMAN,
+                    fmt=fmt,
+                    case_id_field=case_id_field,
+                    case_map=case_map,
+                    csv_map=csv_map,
+                )
+        else:
+            if source not in ("agent", "human"):
+                raise typer.BadParameter("source must be agent, human or auto")
+            loaded = load_input(
+                file,
+                source=Source(source),
+                fmt=fmt,
+                case_id_field=case_id_field,
+                case_map=case_map,
+                csv_map=csv_map,
+            )
+    except ShadowEvalError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(f"File: {file}")
+    typer.echo(f"Actions: {len(loaded.actions)}")
+    typer.echo(f"Cases: {len({action.case_id for action in loaded.actions})}")
+    typer.echo(f"Synthetic: {loaded.metadata.synthetic}")
+    typer.echo(f"Agent model: {loaded.metadata.agent_model or 'unknown'}")
+    for note in loaded.notes:
+        typer.echo(f"Note: {note}")
+
+
+if __name__ == "__main__":
+    app()

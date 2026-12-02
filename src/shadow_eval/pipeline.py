@@ -1,0 +1,170 @@
+"""End-to-end evaluation pipeline."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from shadow_eval.adapters import load_input
+from shadow_eval.align import align
+from shadow_eval.classify import classify_pairs
+from shadow_eval.config import (
+    NormalizerConfig,
+    Policy,
+    load_normalizers,
+    load_policy,
+    load_thresholds,
+)
+from shadow_eval.judge import Judge, NullJudge, judge_warnings
+from shadow_eval.metrics import compute_metrics, human_baseline
+from shadow_eval.models import (
+    Action,
+    Evaluation,
+    InputMetadata,
+    Source,
+    Thresholds,
+)
+from shadow_eval.normalise import normalise_actions
+from shadow_eval.verdict import evaluate_verdict
+
+
+@dataclass(frozen=True)
+class RunResult:
+    evaluation: Evaluation
+    agent_path: str
+    human_path: str
+    baseline_path: str | None = None
+    notes: list[str] = field(default_factory=list)
+
+
+def evaluate(
+    agent_actions: list[Action],
+    human_actions: list[Action],
+    *,
+    policy: Policy,
+    thresholds: Thresholds,
+    normalizers: NormalizerConfig,
+    judge: Judge | None = None,
+    seed: int = 42,
+    baseline_actions: list[Action] | None = None,
+    agent_metadata: InputMetadata | None = None,
+    human_metadata: InputMetadata | None = None,
+    notes: list[str] | None = None,
+) -> Evaluation:
+    """Evaluate in-memory actions without touching the filesystem or network."""
+
+    judge = judge or NullJudge()
+    agent_metadata = agent_metadata or InputMetadata()
+    human_metadata = human_metadata or InputMetadata()
+
+    normalised_agents = normalise_actions(agent_actions, normalizers)
+    normalised_humans = normalise_actions(human_actions, normalizers)
+    pairs = align(normalised_agents, normalised_humans)
+    classified = classify_pairs(
+        pairs, policy=policy, config=normalizers, judge=judge
+    )
+
+    baseline = None
+    if baseline_actions is not None:
+        baseline = human_baseline(
+            human_actions,
+            baseline_actions,
+            normalizers=normalizers,
+            judge=judge,
+        )
+
+    metrics = compute_metrics(
+        classified,
+        agent_actions=len(normalised_agents),
+        human_actions=len(normalised_humans),
+        seed=seed,
+        baseline=baseline,
+    )
+    verdict = evaluate_verdict(metrics, thresholds)
+
+    agent_model = agent_metadata.agent_model or human_metadata.agent_model
+    warnings = judge_warnings(judge, agent_model)
+    if baseline is not None and baseline.warning:
+        warnings.append(baseline.warning)
+
+    all_notes = list(notes or [])
+    return Evaluation(
+        cases=metrics.cases,
+        pairs=classified,
+        metrics=metrics,
+        verdict=verdict,
+        thresholds=thresholds,
+        agent_metadata=agent_metadata,
+        human_metadata=human_metadata,
+        judge_name=judge.name,
+        judge_model=judge.model_name,
+        seed=seed,
+        warnings=warnings,
+        notes=all_notes,
+    )
+
+
+def run_files(
+    *,
+    agent_path: str | Path,
+    human_path: str | Path,
+    policy_path: str | Path,
+    thresholds_path: str | Path,
+    normalizers_path: str | Path | None = None,
+    out_dir: str | Path = "report",
+    judge: Judge | None = None,
+    seed: int = 42,
+    baseline_path: str | Path | None = None,
+    agent_format: str = "auto",
+    human_format: str = "auto",
+    baseline_format: str = "auto",
+    case_id_field: str | None = None,
+    case_map: str | Path | None = None,
+    csv_map: str | Path | None = None,
+) -> RunResult:
+    """Load files, evaluate, and return the result (report writing is separate)."""
+
+    agent = load_input(agent_path, source=Source.AGENT, fmt=agent_format)
+    human = load_input(
+        human_path,
+        source=Source.HUMAN,
+        fmt=human_format,
+        case_id_field=case_id_field,
+        case_map=case_map,
+        csv_map=csv_map,
+    )
+    baseline = None
+    if baseline_path is not None:
+        baseline = load_input(
+            baseline_path,
+            source=Source.HUMAN,
+            fmt=baseline_format,
+            case_id_field=case_id_field,
+            case_map=case_map,
+            csv_map=csv_map,
+        )
+
+    notes = [*agent.notes, *human.notes]
+    if baseline is not None:
+        notes.extend(baseline.notes)
+
+    evaluation = evaluate(
+        agent.actions,
+        human.actions,
+        policy=load_policy(policy_path),
+        thresholds=load_thresholds(thresholds_path),
+        normalizers=load_normalizers(normalizers_path),
+        judge=judge,
+        seed=seed,
+        baseline_actions=baseline.actions if baseline is not None else None,
+        agent_metadata=agent.metadata,
+        human_metadata=human.metadata,
+        notes=notes,
+    )
+    return RunResult(
+        evaluation=evaluation,
+        agent_path=str(agent_path),
+        human_path=str(human_path),
+        baseline_path=str(baseline_path) if baseline_path is not None else None,
+        notes=notes,
+    )

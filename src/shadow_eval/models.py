@@ -180,6 +180,7 @@ class Evaluation(BaseModel):
     agent_metadata: InputMetadata
     human_metadata: InputMetadata
     judge_name: str
+    judge_model: str | None = None
     seed: int
     warnings: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)

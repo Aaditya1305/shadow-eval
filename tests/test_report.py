@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+from helpers import basic_files, write_jsonl
+
+from shadow_eval.pipeline import run_files
+from shadow_eval.redact import EMAIL_TOKEN, PHONE_TOKEN
+from shadow_eval.report import LIMITATIONS, build_payload, write_json_report
+
+
+def test_payload_has_verdict_metrics_cases_and_limitations(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    result = run_files(
+        agent_path=paths["agent"],
+        human_path=paths["human"],
+        policy_path=paths["policy"],
+        thresholds_path=paths["thresholds"],
+        normalizers_path=paths["normalizers"],
+        seed=4,
+    )
+    payload = build_payload(
+        result,
+        generated_at=datetime(2026, 1, 1, tzinfo=UTC),
+        redact=True,
+    )
+    assert payload["verdict"]["verdict"] == "PASS"
+    assert payload["metrics"]["cases"] == 2
+    assert payload["canary"]["seed"] == 4
+    assert len(payload["canary"]["case_ids"]) == 1
+    assert payload["metadata"]["synthetic"] is True
+    assert payload["metadata"]["agent_model"] == "agent-v1"
+    assert payload["cases"][0]["case_id"] == "c1"
+    assert payload["cases"][0]["pairs"][0]["agent"]["source"] == "agent"
+    assert payload["limitations"] == LIMITATIONS
+    assert len(LIMITATIONS) == 4
+    assert any("precision better than recall" in item for item in LIMITATIONS)
+    assert any("Synthetic data" in item for item in LIMITATIONS)
+
+
+def test_payload_redacts_pii_by_default(tmp_path: Path) -> None:
+    agent = write_jsonl(
+        tmp_path / "a.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "reply",
+                "target": "customer",
+                "email": "alice@example.com",
+                "phone": "+1 (555) 123-4567",
+                "text": "Email alice@example.com or call 5551234567",
+            }
+        ],
+    )
+    human = write_jsonl(
+        tmp_path / "h.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "reply",
+                "target": "customer",
+                "email": "alice@example.com",
+                "phone": "+1 (555) 123-4567",
+                "text": "Email alice@example.com or call 5551234567",
+            }
+        ],
+    )
+    paths = basic_files(tmp_path)
+    result = run_files(
+        agent_path=agent,
+        human_path=human,
+        policy_path=paths["policy"],
+        thresholds_path=paths["thresholds"],
+        normalizers_path=paths["normalizers"],
+    )
+    redacted = build_payload(result, redact=True)
+    raw = build_payload(result, redact=False)
+    dumped = json.dumps(redacted)
+    assert "alice@example.com" not in dumped
+    assert "5551234567" not in dumped
+    assert EMAIL_TOKEN in dumped
+    assert PHONE_TOKEN in dumped
+    raw_dump = json.dumps(raw)
+    assert "alice@example.com" in raw_dump
+    assert "5551234567" in raw_dump
+
+
+def test_write_json_report(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    result = run_files(
+        agent_path=paths["agent"],
+        human_path=paths["human"],
+        policy_path=paths["policy"],
+        thresholds_path=paths["thresholds"],
+        normalizers_path=paths["normalizers"],
+    )
+    target = write_json_report(
+        result,
+        tmp_path / "out",
+        generated_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    assert target == tmp_path / "out" / "report.json"
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    assert payload["generated_at"] == "2026-01-01T00:00:00+00:00"
+    assert payload["tool"]["name"] == "shadow-eval"
