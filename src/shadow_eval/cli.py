@@ -7,6 +7,7 @@ from pathlib import Path
 import typer
 
 from shadow_eval.adapters import load_input
+from shadow_eval.demo import run_demo
 from shadow_eval.exceptions import ShadowEvalError
 from shadow_eval.judge import DemoJudge, LLMJudge, NullJudge
 from shadow_eval.models import Source
@@ -118,6 +119,27 @@ def run(
     _print_verdict(result)
     typer.echo(f"Report: {report_paths['html']}")
     raise typer.Exit(code=result.evaluation.verdict.exit_code)
+
+
+@app.command()
+def demo(
+    out: Path = typer.Option(Path("report/demo"), "--out", help="Report directory"),
+    data: Path = typer.Option(
+        Path("examples/helpdesk"), "--data", help="Directory for generated demo data"
+    ),
+    seed: int = typer.Option(42, "--seed", help="Generator and canary seed"),
+) -> None:
+    """Generate the synthetic demo, run it, and print the report path."""
+
+    try:
+        result, reports, paths = run_demo(data_dir=data, report_dir=out, seed=seed)
+    except ShadowEvalError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    _print_verdict(result)
+    typer.echo(f"Demo data: {paths.agent.parent}")
+    typer.echo(f"Report: {reports['html']}")
 
 
 @app.command()

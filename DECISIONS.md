@@ -27,6 +27,7 @@ are called out rather than presented as fact.
 - `INSUFFICIENT_DATA` takes precedence over `FAIL`, while all failing threshold reasons are still listed — small samples make pass/fail claims untrustworthy.
 - Free-text differences with `NullJudge` are labelled `substantive` with `unjudged: true` — the required label set has no separate "unjudged" label, and they must not count as matches.
 - A deterministic `DemoJudge` is used only by the synthetic demo — the demo needs an offline judge to exercise `equivalent`; it is documented as demo-only, not a general judge.
+- `shadow-eval demo` exits 0 after writing reports even when the demo verdict is `FAIL` — generation succeeded, and the failing verdict is the point of the demo.
 - The demo generator lives in `shadow_eval.demo` with a thin `examples/helpdesk/generate.py` wrapper — the installed CLI and the examples tree share one seeded implementation.
 - Reports redact emails and phone-like strings (7+ digits) by default, including raw records — prevents accidental PII leakage; `--no-redact` is explicit.
 - Markdown and HTML are rendered from the same redacted JSON payload — one source of truth prevents reports from disagreeing.

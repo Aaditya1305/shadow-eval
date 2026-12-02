@@ -123,3 +123,23 @@ def test_validate_invalid_file_returns_one(tmp_path: Path) -> None:
     result = runner.invoke(app, ["validate", str(path)])
     assert result.exit_code == 1
     assert "error:" in result.output
+
+
+def test_demo_command_generates_and_reports(tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "demo",
+            "--data",
+            str(tmp_path / "helpdesk"),
+            "--out",
+            str(tmp_path / "report"),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Verdict: FAIL" in result.output
+    assert "Report:" in result.output
+    assert (tmp_path / "report" / "report.json").is_file()
+    assert (tmp_path / "report" / "report.md").is_file()
+    assert (tmp_path / "report" / "report.html").is_file()
+    assert (tmp_path / "helpdesk" / "expected.json").is_file()
