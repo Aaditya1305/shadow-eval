@@ -59,7 +59,7 @@ def evaluate(
 
     normalised_agents = normalise_actions(agent_actions, normalizers)
     normalised_humans = normalise_actions(human_actions, normalizers)
-    pairs = align(normalised_agents, normalised_humans)
+    pairs = align(normalised_agents, normalised_humans, config=normalizers)
     classified = classify_pairs(
         pairs, policy=policy, config=normalizers, judge=judge
     )
@@ -75,8 +75,6 @@ def evaluate(
 
     metrics = compute_metrics(
         classified,
-        agent_actions=len(normalised_agents),
-        human_actions=len(normalised_humans),
         seed=seed,
         baseline=baseline,
     )
@@ -86,6 +84,12 @@ def evaluate(
     warnings = judge_warnings(judge, agent_model)
     if baseline is not None and baseline.warning:
         warnings.append(baseline.warning)
+    one_sided_count = sum(len(result.one_sided_fields) for result in classified)
+    if one_sided_count:
+        warnings.append(
+            f"one-sided fields: {one_sided_count} field occurrence(s) were present "
+            "on only one side and ignored"
+        )
 
     all_notes = list(notes or [])
     return Evaluation(

@@ -27,6 +27,48 @@ def test_identical_pair() -> None:
     assert result.diff_fields == []
 
 
+def test_one_sided_field_is_ignored_and_recorded() -> None:
+    agent = make_action(fields={"amount": "10.00", "coupon": "SAVE10"})
+    human = make_action(source=Source.HUMAN, fields={"amount": "10.00"})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(),
+        config=rules(),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.IDENTICAL
+    assert result.one_sided_fields == ["coupon"]
+
+
+def test_compare_fields_limits_comparison() -> None:
+    agent = make_action(fields={"amount": "10.00", "note": "left"})
+    human = make_action(source=Source.HUMAN, fields={"amount": "10.00", "note": "right"})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(),
+        config=NormalizerConfig(compare_fields={"refund": ["amount"]}),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.IDENTICAL
+    assert result.diff_fields == []
+
+
+def test_ignore_fields_skips_comparison() -> None:
+    agent = make_action(fields={"amount": "10.00", "note": "left"})
+    human = make_action(source=Source.HUMAN, fields={"amount": "10.00", "note": "right"})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(),
+        config=NormalizerConfig(ignore_fields={"refund": ["note"]}),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.IDENTICAL
+    assert result.diff_fields == []
+
+
 def test_numeric_tolerance_makes_equivalent() -> None:
     agent = make_action(fields={"amount": "10.00"})
     human = make_action(source=Source.HUMAN, fields={"amount": "10.004"})

@@ -185,6 +185,12 @@ def test_run_returns_three_for_invalid_judge(tmp_path: Path) -> None:
     assert "error:" in result.output
 
 
+def test_typer_usage_errors_exit_three() -> None:
+    result = runner.invoke(app, ["run"])
+    assert result.exit_code == 3, result.output
+    assert "Missing option" in result.output
+
+
 def test_validate_reports_actions(tmp_path: Path) -> None:
     paths = basic_files(tmp_path)
     result = runner.invoke(app, ["validate", str(paths["agent"])])

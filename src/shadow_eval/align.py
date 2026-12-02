@@ -3,8 +3,10 @@
 Within a case, actions are matched in two passes:
 
 1. exact ``(action_type, target)`` matches, one-to-one in input order;
-2. remaining actions with the same ``action_type``, paired to the closest
-   remaining target using :class:`difflib.SequenceMatcher`.
+2. remaining actions with the same ``action_type`` whose target similarity is at
+   least ``min_target_similarity`` (default 0.8). Candidate pairs are assigned
+   globally best-first rather than greedily in input order. With
+   ``strict_target`` enabled, pass 2 accepts only exact target matches.
 
 Leftover agent actions are extras; leftover human actions are misses.
 """
@@ -14,6 +16,7 @@ from __future__ import annotations
 from collections import defaultdict
 from difflib import SequenceMatcher
 
+from shadow_eval.config import NormalizerConfig
 from shadow_eval.models import Action, Pair
 
 
@@ -34,7 +37,14 @@ def _similarity(left: str, right: str) -> float:
     return SequenceMatcher(None, left, right).ratio()
 
 
-def _align_case(case_id: str, agents: list[Action], humans: list[Action]) -> list[Pair]:
+def _align_case(
+    case_id: str,
+    agents: list[Action],
+    humans: list[Action],
+    *,
+    min_target_similarity: float,
+    strict_target: bool,
+) -> list[Pair]:
     remaining_agents = list(enumerate(agents))
     remaining_humans = list(enumerate(humans))
     matched: list[Pair] = []
@@ -59,31 +69,68 @@ def _align_case(case_id: str, agents: list[Action], humans: list[Action]) -> lis
         used_humans.add(chosen[0])
         matched.append(Pair(case_id=case_id, agent=action, human=chosen[1]))
 
-    # Pass 2: same action_type, closest target.
+    # Pass 2: same action_type with a sufficiently similar target, globally best-first.
     still_humans = [item for item in remaining_humans if item[0] not in used_humans]
-    extras: list[Pair] = []
-    for _, agent in still_agents:
-        same_type = [
-            (index, human)
-            for index, human in still_humans
-            if human.action_type == agent.action_type
-        ]
-        if not same_type:
-            extras.append(Pair(case_id=case_id, agent=agent))
-            continue
-        # Highest similarity wins; ties keep the earliest human action.
-        best_index, best_human = max(
-            same_type, key=lambda item: (_similarity(agent.target, item[1].target), -item[0])
-        )
-        still_humans = [item for item in still_humans if item[0] != best_index]
-        matched.append(Pair(case_id=case_id, agent=agent, human=best_human))
+    candidates: list[tuple[float, int, int]] = []
+    for agent_index, agent in still_agents:
+        for human_index, human in still_humans:
+            if agent.action_type != human.action_type:
+                continue
+            if strict_target and agent.target != human.target:
+                continue
+            similarity = _similarity(agent.target, human.target)
+            if similarity < min_target_similarity:
+                continue
+            candidates.append((similarity, agent_index, human_index))
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
 
-    missed = [Pair(case_id=case_id, human=human) for _, human in still_humans]
+    agents_by_index = dict(still_agents)
+    humans_by_index = dict(still_humans)
+    used_agent_indexes: set[int] = set()
+    used_human_indexes: set[int] = set()
+    for _, agent_index, human_index in candidates:
+        if agent_index in used_agent_indexes or human_index in used_human_indexes:
+            continue
+        used_agent_indexes.add(agent_index)
+        used_human_indexes.add(human_index)
+        matched.append(
+            Pair(
+                case_id=case_id,
+                agent=agents_by_index[agent_index],
+                human=humans_by_index[human_index],
+            )
+        )
+
+    extras = [
+        Pair(case_id=case_id, agent=action)
+        for index, action in still_agents
+        if index not in used_agent_indexes
+    ]
+    missed = [
+        Pair(case_id=case_id, human=action)
+        for index, action in still_humans
+        if index not in used_human_indexes
+    ]
     return matched + extras + missed
 
 
-def align(agent_actions: list[Action], human_actions: list[Action]) -> list[Pair]:
+def align(
+    agent_actions: list[Action],
+    human_actions: list[Action],
+    *,
+    config: NormalizerConfig | None = None,
+    min_target_similarity: float | None = None,
+    strict_target: bool | None = None,
+) -> list[Pair]:
     """Align two action lists, returning pairs for every action."""
+
+    config = config or NormalizerConfig()
+    similarity_threshold = (
+        config.min_target_similarity
+        if min_target_similarity is None
+        else min_target_similarity
+    )
+    strict = config.strict_target if strict_target is None else strict_target
 
     agents_by_case = group_by_case(agent_actions)
     humans_by_case = group_by_case(human_actions)
@@ -94,6 +141,8 @@ def align(agent_actions: list[Action], human_actions: list[Action]) -> list[Pair
                 case_id,
                 agents_by_case.get(case_id, []),
                 humans_by_case.get(case_id, []),
+                min_target_similarity=similarity_threshold,
+                strict_target=strict,
             )
         )
     return pairs

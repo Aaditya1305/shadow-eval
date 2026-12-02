@@ -43,6 +43,10 @@ class NormalizerConfig(BaseModel):
     target: FieldRule = Field(default_factory=lambda: FieldRule(normalizer="identifier"))
     unknown_field: FieldRule = Field(default_factory=lambda: FieldRule(normalizer="text"))
     fields: dict[str, FieldRule] = Field(default_factory=dict)
+    compare_fields: dict[str, list[str]] = Field(default_factory=dict)
+    ignore_fields: dict[str, list[str]] = Field(default_factory=dict)
+    min_target_similarity: float = Field(default=0.8, ge=0.0, le=1.0)
+    strict_target: bool = False
 
     @field_validator("action_type", "target", "unknown_field", mode="before")
     @classmethod

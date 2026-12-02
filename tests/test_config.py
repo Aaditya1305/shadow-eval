@@ -44,6 +44,24 @@ def test_load_normalizer_string_shorthand(tmp_path: Path) -> None:
     assert config.fields["amount"].normalizer == "currency"
 
 
+def test_load_normalizer_action_type_field_controls(tmp_path: Path) -> None:
+    path = tmp_path / "normalizers.yaml"
+    path.write_text(
+        "compare_fields:\n"
+        "  refund: [amount, currency]\n"
+        "ignore_fields:\n"
+        "  reply: [internal_note]\n"
+        "min_target_similarity: 0.9\n"
+        "strict_target: true\n",
+        encoding="utf-8",
+    )
+    config = load_normalizers(path)
+    assert config.compare_fields["refund"] == ["amount", "currency"]
+    assert config.ignore_fields["reply"] == ["internal_note"]
+    assert config.min_target_similarity == 0.9
+    assert config.strict_target is True
+
+
 def test_missing_config_file_is_reported(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="cannot read"):
         load_policy(tmp_path / "missing.yaml")

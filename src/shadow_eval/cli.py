@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
+from typer._click.exceptions import UsageError
+from typer.core import TyperGroup
 
 from shadow_eval.adapters import load_input
 from shadow_eval.demo import run_demo
@@ -14,9 +16,29 @@ from shadow_eval.models import Source
 from shadow_eval.pipeline import run_files
 from shadow_eval.report import write_reports
 
+
+class _ExitCodeGroup(TyperGroup):
+    """Map Typer/Click usage errors to exit code 3 (input/config error)."""
+
+    def make_context(self, *args, **kwargs):
+        try:
+            return super().make_context(*args, **kwargs)
+        except UsageError as exc:
+            exc.exit_code = 3
+            raise
+
+    def invoke(self, ctx):
+        try:
+            return super().invoke(ctx)
+        except UsageError as exc:
+            exc.exit_code = 3
+            raise
+
+
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
+    cls=_ExitCodeGroup,
     help="Compare agent proposals with human actions on the same cases.",
 )
 

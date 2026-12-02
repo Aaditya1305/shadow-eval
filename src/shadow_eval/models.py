@@ -112,6 +112,7 @@ class ClassifiedPair(BaseModel):
     label: Label
     reasons: list[str] = Field(default_factory=list)
     diff_fields: list[str] = Field(default_factory=list)
+    one_sided_fields: list[str] = Field(default_factory=list)
     unjudged: bool = False
 
 

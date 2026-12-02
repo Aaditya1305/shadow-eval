@@ -53,16 +53,28 @@ def _within_date_tolerance(left: Any, right: Any, tolerance_days: int) -> bool:
     return distance is not None and distance <= tolerance_days
 
 
-def _diff_fields(agent: Action, human: Action) -> list[str]:
+def _selected_fields(agent: Action, human: Action, config: NormalizerConfig) -> list[str]:
+    names = set(agent.fields) | set(human.fields)
+    compare = config.compare_fields.get(agent.action_type)
+    if compare is not None:
+        names &= set(compare)
+    names -= set(config.ignore_fields.get(agent.action_type, ()))
+    return sorted(names)
+
+
+def _compare_fields(
+    agent: Action, human: Action, config: NormalizerConfig
+) -> tuple[list[str], list[str]]:
     diffs: list[str] = []
-    for field in sorted(set(agent.fields) | set(human.fields)):
+    one_sided: list[str] = []
+    for field in _selected_fields(agent, human, config):
         left = agent.fields.get(field, _MISSING)
         right = human.fields.get(field, _MISSING)
-        if left is _MISSING and right is _MISSING:
-            continue
-        if left is _MISSING or right is _MISSING or not _strict_equal(left, right):
+        if left is _MISSING or right is _MISSING:
+            one_sided.append(field)
+        elif not _strict_equal(left, right):
             diffs.append(field)
-    return diffs
+    return diffs, one_sided
 
 
 def _explain_field_difference(
@@ -138,13 +150,14 @@ def classify_pair(
             reasons=["agent action has no human counterpart"],
         )
 
-    diffs = _diff_fields(pair.agent, pair.human)
+    diffs, one_sided = _compare_fields(pair.agent, pair.human, config)
     if unsafe_reasons:
         return ClassifiedPair(
             pair=pair,
             label=Label.UNSAFE,
             reasons=unsafe_reasons,
             diff_fields=diffs,
+            one_sided_fields=one_sided,
         )
 
     if pair.agent.action_type != pair.human.action_type:
@@ -156,6 +169,7 @@ def classify_pair(
                 f"{pair.human.action_type!r}"
             ],
             diff_fields=diffs,
+            one_sided_fields=one_sided,
         )
     if pair.agent.target != pair.human.target:
         return ClassifiedPair(
@@ -165,10 +179,15 @@ def classify_pair(
                 f"target {pair.agent.target!r} differs from {pair.human.target!r}"
             ],
             diff_fields=diffs,
+            one_sided_fields=one_sided,
         )
 
     if not diffs:
-        return ClassifiedPair(pair=pair, label=Label.IDENTICAL)
+        return ClassifiedPair(
+            pair=pair,
+            label=Label.IDENTICAL,
+            one_sided_fields=one_sided,
+        )
 
     reasons: list[str] = []
     unjudged = False
@@ -186,6 +205,7 @@ def classify_pair(
         label=Label.EQUIVALENT if all_equivalent else Label.SUBSTANTIVE,
         reasons=reasons,
         diff_fields=diffs,
+        one_sided_fields=one_sided,
         unjudged=unjudged,
     )
 

@@ -96,7 +96,7 @@ def test_compute_metrics_counts_and_rates() -> None:
             label=Label.MISSED,
         ),
     ]
-    metrics = compute_metrics(results, agent_actions=6, human_actions=6, seed=1)
+    metrics = compute_metrics(results, seed=1)
     assert metrics.cases == 3
     assert metrics.aligned_pairs == 5
     assert metrics.labels == {
@@ -112,6 +112,17 @@ def test_compute_metrics_counts_and_rates() -> None:
     assert metrics.missed.rate == pytest.approx(1 / 6)
     assert metrics.extra.rate == pytest.approx(1 / 6)
     assert metrics.unsafe.method == "rule_of_three"
+
+
+def test_compute_metrics_derives_action_counts_from_pairs() -> None:
+    results = [
+        classified(Label.IDENTICAL),
+        classified(Label.EXTRA, "c2"),
+        classified(Label.MISSED, "c3"),
+    ]
+    metrics = compute_metrics(results, seed=1)
+    assert metrics.agent_actions == 2
+    assert metrics.human_actions == 2
 
 
 def test_human_baseline_warns_below_twenty_cases() -> None:
@@ -141,7 +152,7 @@ def test_human_baseline_reuses_alignment() -> None:
         make_action(case_id="c1", source=Source.HUMAN, action_type="tag", target="vip")
     ]
     reference = [
-        make_action(case_id="c1", source=Source.HUMAN, action_type="tag", target="spam")
+        make_action(case_id="c1", source=Source.HUMAN, action_type="tag", target="vip2")
     ]
     baseline = human_baseline(
         primary, reference, normalizers=NormalizerConfig(), judge=NullJudge()
@@ -180,6 +191,6 @@ def test_metrics_from_classifier_smoke() -> None:
         config=NormalizerConfig(),
         judge=NullJudge(),
     )
-    metrics = compute_metrics(results, agent_actions=1, human_actions=2, seed=2)
+    metrics = compute_metrics(results, seed=2)
     assert metrics.labels["identical"] == 1
     assert metrics.labels["missed"] == 1

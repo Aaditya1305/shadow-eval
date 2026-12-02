@@ -35,6 +35,25 @@ def test_evaluate_identical_actions() -> None:
     assert evaluation.judge_name == "null"
 
 
+def test_one_sided_fields_are_ignored_and_warned() -> None:
+    evaluation = evaluate(
+        [make_action(case_id="c1", fields={"amount": "10.00", "coupon": "SAVE10"})],
+        [
+            make_action(
+                case_id="c1", source=Source.HUMAN, fields={"amount": "10.00"}
+            )
+        ],
+        policy=Policy(),
+        thresholds=Thresholds(min_cases=1, min_match_rate_lower_bound=0.1),
+        normalizers=NormalizerConfig(),
+    )
+    assert evaluation.metrics.labels["identical"] == 1
+    assert any(
+        "one-sided fields" in warning and "1" in warning
+        for warning in evaluation.warnings
+    )
+
+
 def test_evaluate_unsafe_and_missed() -> None:
     actions = [make_action(case_id="c1", fields={"amount": "900.00"})]
     humans = [

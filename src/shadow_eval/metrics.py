@@ -118,7 +118,7 @@ def human_baseline(
 
     primary = normalise_actions(primary_human_actions, normalizers)
     reference = normalise_actions(reference_human_actions, normalizers)
-    pairs = align(primary, reference)
+    pairs = align(primary, reference, config=normalizers)
     classified = classify_pairs(
         pairs, policy=Policy(), config=normalizers, judge=judge
     )
@@ -145,13 +145,13 @@ def human_baseline(
 def compute_metrics(
     classified: list[ClassifiedPair],
     *,
-    agent_actions: int,
-    human_actions: int,
     seed: int,
     baseline: BaselineResult | None = None,
 ) -> Metrics:
     labels = Counter(result.label.value for result in classified)
     aligned_pairs = sum(1 for result in classified if result.pair.is_aligned)
+    agent_actions = sum(1 for result in classified if result.pair.agent is not None)
+    human_actions = sum(1 for result in classified if result.pair.human is not None)
     matched = labels[Label.IDENTICAL.value] + labels[Label.EQUIVALENT.value]
     match = rate_estimate(matched, aligned_pairs)
     unsafe = rate_estimate(
