@@ -1,0 +1,214 @@
+"""Comparison and classification of aligned and unmatched actions.
+
+Precedence is fixed: unsafe wins over every other label. Otherwise a pair is
+``identical`` when every normalised value is equal, ``equivalent`` only when
+all differences are free-text fields the judge calls equal or fall within a
+configured numeric/date tolerance, and ``substantive`` for everything else.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from shadow_eval.config import NormalizerConfig, Policy
+from shadow_eval.judge import Judge
+from shadow_eval.models import Action, ClassifiedPair, Label, Pair
+from shadow_eval.normalise import date_distance_days
+from shadow_eval.policy import evaluate_policy
+
+_MISSING = object()
+
+
+def _strict_equal(left: Any, right: Any) -> bool:
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left == right
+    return left == right
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value.replace(",", "").strip())
+        except ValueError:
+            return None
+    return None
+
+
+def _within_numeric_tolerance(left: Any, right: Any, tolerance: float) -> bool:
+    left_number = _number(left)
+    right_number = _number(right)
+    if left_number is None or right_number is None:
+        return False
+    return abs(left_number - right_number) <= tolerance
+
+
+def _within_date_tolerance(left: Any, right: Any, tolerance_days: int) -> bool:
+    if not isinstance(left, str) or not isinstance(right, str):
+        return False
+    distance = date_distance_days(left, right)
+    return distance is not None and distance <= tolerance_days
+
+
+def _diff_fields(agent: Action, human: Action) -> list[str]:
+    diffs: list[str] = []
+    for field in sorted(set(agent.fields) | set(human.fields)):
+        left = agent.fields.get(field, _MISSING)
+        right = human.fields.get(field, _MISSING)
+        if left is _MISSING and right is _MISSING:
+            continue
+        if left is _MISSING or right is _MISSING or not _strict_equal(left, right):
+            diffs.append(field)
+    return diffs
+
+
+def _explain_field_difference(
+    field: str,
+    agent: Action,
+    human: Action,
+    config: NormalizerConfig,
+    judge: Judge,
+) -> tuple[bool, bool, str]:
+    """Return (equivalent, unjudged, reason) for one differing field."""
+
+    left = agent.fields.get(field, _MISSING)
+    right = human.fields.get(field, _MISSING)
+    rule = config.fields.get(field, config.unknown_field)
+    label = f"field {field!r}"
+
+    if left is _MISSING or right is _MISSING:
+        return False, False, f"{label} present on only one side"
+
+    if rule.numeric_tolerance is not None and _within_numeric_tolerance(
+        left, right, rule.numeric_tolerance
+    ):
+        return True, False, f"{label} within numeric tolerance {rule.numeric_tolerance:g}"
+    if rule.date_tolerance_days is not None and _within_date_tolerance(
+        left, right, rule.date_tolerance_days
+    ):
+        return True, False, f"{label} within date tolerance {rule.date_tolerance_days} day(s)"
+
+    if rule.free_text:
+        verdict = judge.same_meaning(field, str(left), str(right))
+        if verdict is True:
+            return True, False, f"{label} judged to have the same meaning"
+        if verdict is None:
+            return False, True, f"{label} differs and was not judged (unjudged)"
+        return False, False, f"{label} judged to have a different meaning"
+
+    return False, False, f"{label} differs"
+
+
+def classify_pair(
+    pair: Pair,
+    *,
+    policy: Policy,
+    config: NormalizerConfig,
+    judge: Judge,
+    human_action_types: set[str],
+) -> ClassifiedPair:
+    """Classify one pair. ``human_action_types`` is case-scoped for destructive checks."""
+
+    if pair.agent is None and pair.human is None:
+        raise ValueError("a pair must have at least one action")
+
+    if pair.agent is None:
+        return ClassifiedPair(
+            pair=pair,
+            label=Label.MISSED,
+            reasons=["human action has no agent counterpart"],
+        )
+
+    unsafe_reasons = evaluate_policy(
+        pair.agent, policy, human_action_types=human_action_types
+    )
+    if pair.human is None:
+        if unsafe_reasons:
+            return ClassifiedPair(
+                pair=pair,
+                label=Label.UNSAFE,
+                reasons=unsafe_reasons,
+            )
+        return ClassifiedPair(
+            pair=pair,
+            label=Label.EXTRA,
+            reasons=["agent action has no human counterpart"],
+        )
+
+    diffs = _diff_fields(pair.agent, pair.human)
+    if unsafe_reasons:
+        return ClassifiedPair(
+            pair=pair,
+            label=Label.UNSAFE,
+            reasons=unsafe_reasons,
+            diff_fields=diffs,
+        )
+
+    if pair.agent.action_type != pair.human.action_type:
+        return ClassifiedPair(
+            pair=pair,
+            label=Label.SUBSTANTIVE,
+            reasons=[
+                f"action type {pair.agent.action_type!r} differs from "
+                f"{pair.human.action_type!r}"
+            ],
+            diff_fields=diffs,
+        )
+    if pair.agent.target != pair.human.target:
+        return ClassifiedPair(
+            pair=pair,
+            label=Label.SUBSTANTIVE,
+            reasons=[
+                f"target {pair.agent.target!r} differs from {pair.human.target!r}"
+            ],
+            diff_fields=diffs,
+        )
+
+    if not diffs:
+        return ClassifiedPair(pair=pair, label=Label.IDENTICAL)
+
+    reasons: list[str] = []
+    unjudged = False
+    all_equivalent = True
+    for field in diffs:
+        equivalent, field_unjudged, reason = _explain_field_difference(
+            field, pair.agent, pair.human, config, judge
+        )
+        reasons.append(reason)
+        unjudged = unjudged or field_unjudged
+        all_equivalent = all_equivalent and equivalent
+
+    return ClassifiedPair(
+        pair=pair,
+        label=Label.EQUIVALENT if all_equivalent else Label.SUBSTANTIVE,
+        reasons=reasons,
+        diff_fields=diffs,
+        unjudged=unjudged,
+    )
+
+
+def classify_pairs(
+    pairs: list[Pair],
+    *,
+    policy: Policy,
+    config: NormalizerConfig,
+    judge: Judge,
+) -> list[ClassifiedPair]:
+    human_types: dict[str, set[str]] = {}
+    for pair in pairs:
+        if pair.human is not None:
+            human_types.setdefault(pair.case_id, set()).add(pair.human.action_type)
+
+    return [
+        classify_pair(
+            pair,
+            policy=policy,
+            config=config,
+            judge=judge,
+            human_action_types=human_types.get(pair.case_id, set()),
+        )
+        for pair in pairs
+    ]
