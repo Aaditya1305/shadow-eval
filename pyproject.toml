@@ -33,6 +33,11 @@ dev = [
     "ruff>=0.6",
 ]
 
+[project.urls]
+Homepage = "https://github.com/farhan-t-dev/shadow-eval"
+Repository = "https://github.com/farhan-t-dev/shadow-eval"
+Issues = "https://github.com/farhan-t-dev/shadow-eval/issues"
+
 [project.scripts]
 shadow-eval = "shadow_eval.cli:app"
 
