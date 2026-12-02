@@ -11,7 +11,7 @@ from shadow_eval.exceptions import ShadowEvalError
 from shadow_eval.judge import DemoJudge, LLMJudge, NullJudge
 from shadow_eval.models import Source
 from shadow_eval.pipeline import run_files
-from shadow_eval.report import write_json_report
+from shadow_eval.report import write_reports
 
 app = typer.Typer(
     add_completion=False,
@@ -110,13 +110,13 @@ def run(
             case_map=case_map,
             csv_map=csv_map,
         )
-        report_path = write_json_report(result, out, redact=redact)
+        report_paths = write_reports(result, out, redact=redact)
     except ShadowEvalError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
 
     _print_verdict(result)
-    typer.echo(f"Report: {report_path}")
+    typer.echo(f"Report: {report_paths['html']}")
     raise typer.Exit(code=result.evaluation.verdict.exit_code)
 
 

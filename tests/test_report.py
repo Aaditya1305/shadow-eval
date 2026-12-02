@@ -8,7 +8,14 @@ from helpers import basic_files, write_jsonl
 
 from shadow_eval.pipeline import run_files
 from shadow_eval.redact import EMAIL_TOKEN, PHONE_TOKEN
-from shadow_eval.report import LIMITATIONS, build_payload, write_json_report
+from shadow_eval.report import (
+    LIMITATIONS,
+    build_payload,
+    render_html,
+    render_markdown,
+    write_json_report,
+    write_reports,
+)
 
 
 def test_payload_has_verdict_metrics_cases_and_limitations(tmp_path: Path) -> None:
@@ -105,3 +112,115 @@ def test_write_json_report(tmp_path: Path) -> None:
     payload = json.loads(target.read_text(encoding="utf-8"))
     assert payload["generated_at"] == "2026-01-01T00:00:00+00:00"
     assert payload["tool"]["name"] == "shadow-eval"
+
+
+def test_write_reports_creates_all_formats(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    result = run_files(
+        agent_path=paths["agent"],
+        human_path=paths["human"],
+        policy_path=paths["policy"],
+        thresholds_path=paths["thresholds"],
+        normalizers_path=paths["normalizers"],
+        seed=4,
+    )
+    written = write_reports(
+        result,
+        tmp_path / "out",
+        generated_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    assert set(written) == {"json", "markdown", "html"}
+    assert all(path.is_file() for path in written.values())
+
+    markdown = written["markdown"].read_text(encoding="utf-8")
+    assert markdown.startswith("# shadow-eval readiness report")
+    assert "## Verdict: PASS" in markdown
+    assert "SYNTHETIC DATA" in markdown
+    assert "## Canary sample" in markdown
+    assert "## Limitations" in markdown
+    assert "precision better than recall" in markdown
+    assert "| Match rate |" in markdown
+
+    html = written["html"].read_text(encoding="utf-8")
+    assert "<!doctype html>" in html
+    assert "<style>" in html
+    assert "<script>" in html
+    assert "verdict-PASS" in html
+    assert "SYNTHETIC DATA" in html
+    assert "data-filter=\"unsafe\"" in html
+    assert "Limitations" in html
+    assert "case-1" not in html  # case id is c1, not a fabricated example
+    assert "c1" in html
+    assert "http://" not in html and "https://" not in html
+
+
+def test_render_html_escapes_values(tmp_path: Path) -> None:
+    agent = write_jsonl(
+        tmp_path / "a.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "reply",
+                "target": "customer",
+                "text": "<script>alert(1)</script>",
+            }
+        ],
+    )
+    human = write_jsonl(
+        tmp_path / "h.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "reply",
+                "target": "customer",
+                "text": "<script>alert(1)</script>",
+            }
+        ],
+    )
+    paths = basic_files(tmp_path)
+    result = run_files(
+        agent_path=agent,
+        human_path=human,
+        policy_path=paths["policy"],
+        thresholds_path=paths["thresholds"],
+        normalizers_path=paths["normalizers"],
+    )
+    html = render_html(build_payload(result))
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+def test_markdown_and_html_are_rendered_from_redacted_payload(tmp_path: Path) -> None:
+    agent = write_jsonl(
+        tmp_path / "a.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "reply",
+                "target": "customer",
+                "text": "email alice@example.com",
+            }
+        ],
+    )
+    human = write_jsonl(
+        tmp_path / "h.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "reply",
+                "target": "customer",
+                "text": "email alice@example.com",
+            }
+        ],
+    )
+    paths = basic_files(tmp_path)
+    result = run_files(
+        agent_path=agent,
+        human_path=human,
+        policy_path=paths["policy"],
+        thresholds_path=paths["thresholds"],
+        normalizers_path=paths["normalizers"],
+    )
+    payload = build_payload(result, redact=True)
+    assert "alice@example.com" not in render_markdown(payload)
+    assert "alice@example.com" not in render_html(payload)

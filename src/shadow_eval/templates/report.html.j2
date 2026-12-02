@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shadow-eval report — {{ payload.verdict.verdict }}</title>
+<style>
+  :root {
+    --paper: #faf8f4;
+    --card: #ffffff;
+    --ink: #1b1a17;
+    --muted: #6b665d;
+    --line: #ddd6c9;
+    --accent: #254f6e;
+    --pass: #1f6b3a;
+    --pass-bg: #e8f3ec;
+    --fail: #a02b1f;
+    --fail-bg: #fbe9e7;
+    --warn: #7a5b00;
+    --warn-bg: #fbf3d9;
+    --diff-bg: #fff4d6;
+    --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { width: min(1120px, calc(100% - 2.5rem)); margin: 0 auto; }
+  header.top { padding: 3rem 0 2rem; border-bottom: 1px solid var(--line); }
+  .eyebrow {
+    margin: 0 0 .4rem; color: var(--muted); font-size: .78rem;
+    letter-spacing: .12em; text-transform: uppercase;
+  }
+  h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.05; letter-spacing: -.03em; }
+  .meta { margin: .8rem 0 0; color: var(--muted); font-family: var(--code); font-size: .82rem; }
+  .synthetic {
+    margin: 1.2rem 0 0; padding: .8rem 1rem; border: 1px solid #c9a227;
+    background: #fff8dd; color: #5c4600; font-weight: 650; border-radius: .45rem;
+  }
+  main { padding: 2rem 0 4rem; }
+  section { margin: 0 0 2.4rem; }
+  h2 { margin: 0 0 1rem; font-size: 1.15rem; letter-spacing: .01em; }
+  h3 { margin: 0; font-size: 1rem; }
+  .verdict {
+    display: grid; grid-template-columns: auto 1fr; gap: 1rem 1.6rem;
+    align-items: start; padding: 1.5rem; border: 1px solid var(--line);
+    border-left-width: 8px; border-radius: .6rem; background: var(--card);
+  }
+  .verdict-PASS { border-left-color: var(--pass); background: var(--pass-bg); }
+  .verdict-FAIL { border-left-color: var(--fail); background: var(--fail-bg); }
+  .verdict-INSUFFICIENT_DATA { border-left-color: var(--warn); background: var(--warn-bg); }
+  .verdict-word { font-size: 1.7rem; font-weight: 800; letter-spacing: -.02em; }
+  .verdict-PASS .verdict-word { color: var(--pass); }
+  .verdict-FAIL .verdict-word { color: var(--fail); }
+  .verdict-INSUFFICIENT_DATA .verdict-word { color: var(--warn); }
+  .verdict p { margin: 0 0 .5rem; }
+  .verdict ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+  .exit { color: var(--muted); font-family: var(--code); font-size: .8rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.4rem; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: .55rem; padding: 1.2rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: .55rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { color: var(--muted); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; }
+  tbody th { font-weight: 600; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ci { color: var(--muted); font-size: .8rem; display: block; }
+  .filters {
+    display: flex; flex-wrap: wrap; gap: .45rem; margin: 0 0 1rem;
+  }
+  .filters button {
+    font: inherit; font-size: .82rem; padding: .38rem .7rem; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+    color: var(--ink);
+  }
+  .filters button:hover { border-color: var(--accent); }
+  .filters button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .filters button span { opacity: .75; margin-left: .25rem; font-variant-numeric: tabular-nums; }
+  .filter-status { margin: .2rem 0 1rem; color: var(--muted); font-size: .78rem; }
+  .case-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: .55rem;
+    padding: 1.1rem 1.2rem; margin: 0 0 .9rem; break-inside: avoid;
+  }
+  .case-card[hidden] { display: none; }
+  .case-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .7rem; }
+  .case-head code { font-family: var(--code); font-size: .88rem; }
+  .chip {
+    display: inline-block; padding: .12rem .5rem; border-radius: 999px;
+    font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    background: #eee9df; color: #4c473f;
+  }
+  .chip-identical { background: #e8f3ec; color: var(--pass); }
+  .chip-equivalent { background: #e5eef7; color: var(--accent); }
+  .chip-substantive { background: #fbf3d9; color: var(--warn); }
+  .chip-unsafe { background: #fbe3df; color: var(--fail); }
+  .chip-extra { background: #efe7f5; color: #5c3d78; }
+  .chip-missed { background: #f0e6e1; color: #714733; }
+  .chip-unjudged { background: #f2f2f2; color: #555; }
+  .pair { padding-top: .6rem; margin-top: .6rem; border-top: 1px dashed var(--line); }
+  .pair:first-of-type { border-top: 0; margin-top: 0; }
+  .pair-head { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .45rem; }
+  .reasons { margin: .2rem 0 .6rem; padding-left: 1.2rem; font-size: .84rem; color: var(--muted); }
+  .diff-table { table-layout: fixed; }
+  .diff-table th:first-child { width: 22%; }
+  .diff-table td { font-family: var(--code); font-size: .8rem; overflow-wrap: anywhere; }
+  .diff-table tr.is-diff { background: var(--diff-bg); }
+  .diff-table tr.is-diff th { box-shadow: inset 3px 0 0 #c9a227; }
+  .canary { columns: 3 220px; margin: 0; padding-left: 1.2rem; font-family: var(--code); font-size: .84rem; }
+  .limitations { margin: 0; padding-left: 1.2rem; }
+  .limitations li { margin-bottom: .55rem; }
+  .warnlist { margin: 0; padding-left: 1.2rem; color: var(--warn); }
+  .foot { margin-top: 2rem; color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+  @media (max-width: 640px) {
+    .verdict { grid-template-columns: 1fr; }
+    .diff-table th:first-child { width: 30%; }
+    th, td { padding: .45rem .4rem; }
+  }
+  @media print {
+    body { background: #fff; }
+    .filters, .filter-status { display: none; }
+    .case-card, .panel { border-color: #bbb; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">shadow-eval / readiness report</p>
+    <h1>Shadow evaluation</h1>
+    <p class="meta">
+      {{ payload.inputs.agent }} vs {{ payload.inputs.human }}
+      {% if payload.inputs.baseline %} · baseline {{ payload.inputs.baseline }}{% endif %}
+      · {{ payload.generated_at }} · v{{ payload.tool.version }}
+    </p>
+    {% if payload.metadata.synthetic %}
+    <p class="synthetic">SYNTHETIC DATA — generated for a demo. Not evidence about a real deployment.</p>
+    {% endif %}
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="verdict verdict-{{ payload.verdict.verdict }}">
+    <div>
+      <div class="verdict-word">{{ payload.verdict.verdict }}</div>
+      <div class="exit">exit code {{ payload.verdict.exit_code }}</div>
+    </div>
+    <div>
+      {% if payload.verdict.reasons %}
+      <p><strong>Failing reasons</strong></p>
+      <ul>
+        {% for reason in payload.verdict.reasons %}<li>{{ reason }}</li>{% endfor %}
+      </ul>
+      {% else %}
+      <p>All configured thresholds were met.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="panel">
+      <h2>Summary</h2>
+      <table>
+        <tbody>
+          <tr><th scope="row">Cases</th><td class="num">{{ payload.metrics.cases }}</td></tr>
+          <tr><th scope="row">Aligned pairs</th><td class="num">{{ payload.metrics.aligned_pairs }}</td></tr>
+          <tr><th scope="row">Agent actions</th><td class="num">{{ payload.metrics.agent_actions }}</td></tr>
+          <tr><th scope="row">Human actions</th><td class="num">{{ payload.metrics.human_actions }}</td></tr>
+          <tr>
+            <th scope="row">Match rate</th>
+            <td class="num">
+              {{ payload.metrics.match.rate | pct }}
+              <span class="ci">{{ payload.metrics.match.count }}/{{ payload.metrics.match.denominator }}
+                95% Wilson {{ payload.metrics.match.lower | pct }}–{{ payload.metrics.match.upper | pct }}</span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Unsafe</th>
+            <td class="num">
+              {{ payload.metrics.unsafe.count }}
+              <span class="ci">{{ payload.metrics.unsafe.rate | pct }} · {{ payload.metrics.unsafe.method }}
+                upper {{ payload.metrics.unsafe.upper | pct }}</span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Missed rate</th>
+            <td class="num">
+              {{ payload.metrics.missed.rate | pct }}
+              <span class="ci">{{ payload.metrics.missed.count }}/{{ payload.metrics.missed.denominator }}</span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Extra rate</th>
+            <td class="num">
+              {{ payload.metrics.extra.rate | pct }}
+              <span class="ci">{{ payload.metrics.extra.count }}/{{ payload.metrics.extra.denominator }}</span>
+            </td>
+          </tr>
+          <tr><th scope="row">Agent model</th><td class="num">{{ payload.metadata.agent_model or "unknown" }}</td></tr>
+          <tr><th scope="row">Judge</th><td class="num">{{ payload.metadata.judge }}</td></tr>
+          <tr><th scope="row">Canary seed</th><td class="num">{{ payload.canary.seed }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>Labels</h2>
+      <table>
+        <thead><tr><th scope="col">Label</th><th scope="col" class="num">Count</th></tr></thead>
+        <tbody>
+          {% for label in payload.label_order %}
+          <tr><th scope="row"><span class="chip chip-{{ label }}">{{ label }}</span></th><td class="num">{{ payload.metrics.labels[label] }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if payload.metrics.baseline %}
+      <h2 style="margin-top:1.4rem">Human-human baseline</h2>
+      <p>
+        {{ payload.metrics.baseline.cases }} cases ·
+        match {{ payload.metrics.baseline.match.rate | pct }}
+        ({{ payload.metrics.baseline.match.count }}/{{ payload.metrics.baseline.match.denominator }})
+      </p>
+      {% if payload.metrics.baseline.warning %}
+      <p class="warnlist">{{ payload.metrics.baseline.warning }}</p>
+      {% endif %}
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Thresholds</h2>
+    <table>
+      <thead><tr><th scope="col">Threshold</th><th scope="col" class="num">Value</th></tr></thead>
+      <tbody>
+        {% for key, value in payload.thresholds.items() %}
+        <tr><th scope="row">{{ key }}</th><td class="num">{{ value }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% if payload.warnings %}
+  <section class="panel">
+    <h2>Warnings</h2>
+    <ul class="warnlist">
+      {% for warning in payload.warnings %}<li>{{ warning }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Cases</h2>
+    <div class="filters" role="group" aria-label="Filter cases by label">
+      <button type="button" data-filter="all" class="active" aria-pressed="true">all <span>{{ cases | length }}</span></button>
+      {% for label in payload.label_order %}
+      <button type="button" data-filter="{{ label }}" aria-pressed="false">{{ label }} <span>{{ payload.metrics.labels[label] }}</span></button>
+      {% endfor %}
+    </div>
+    <p class="filter-status" id="filter-status" aria-live="polite"></p>
+
+    {% for case in cases %}
+    <article class="case-card" data-labels="{{ case.labels | join(' ') }}">
+      <div class="case-head">
+        <h3><code>{{ case.case_id }}</code></h3>
+        {% for label in case.labels %}<span class="chip chip-{{ label }}">{{ label }}</span>{% endfor %}
+      </div>
+      {% for pair in case.pairs %}
+      <div class="pair">
+        <div class="pair-head">
+          <span class="chip chip-{{ pair.label }}">{{ pair.label }}</span>
+          {% if pair.unjudged %}<span class="chip chip-unjudged">unjudged</span>{% endif %}
+        </div>
+        {% if pair.reasons %}
+        <ul class="reasons">
+          {% for reason in pair.reasons %}<li>{{ reason }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        <table class="diff-table">
+          <thead>
+            <tr><th scope="col">Field</th><th scope="col">Agent</th><th scope="col">Human</th></tr>
+          </thead>
+          <tbody>
+            {% for row in pair.rows %}
+            <tr{% if row.different %} class="is-diff"{% endif %}>
+              <th scope="row">{{ row.name }}</th>
+              <td>{{ row.agent }}</td>
+              <td>{{ row.human }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <h2>Canary sample</h2>
+    <p>
+      Seeded random {{ (payload.canary.fraction * 100) | round | int }}% sample
+      (seed {{ payload.canary.seed }}). Review these cases manually.
+    </p>
+    {% if payload.canary.case_ids %}
+    <ul class="canary">
+      {% for case_id in payload.canary.case_ids %}<li>{{ case_id }}</li>{% endfor %}
+    </ul>
+    {% else %}
+    <p>No cases were available for a canary sample.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Limitations</h2>
+    <ul class="limitations">
+      {% for limitation in payload.limitations %}<li>{{ limitation }}</li>{% endfor %}
+    </ul>
+  </section>
+
+  <p class="foot">shadow-eval is an evaluation aid, not a production approval system.</p>
+</main>
+
+<script>
+(function () {
+  var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-filter]"));
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".case-card"));
+  var status = document.getElementById("filter-status");
+  function apply(filter, activeButton) {
+    buttons.forEach(function (button) {
+      var isActive = button === activeButton;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+    var visible = 0;
+    cards.forEach(function (card) {
+      var show = filter === "all" || card.dataset.labels.split(" ").indexOf(filter) !== -1;
+      card.hidden = !show;
+      if (show) { visible += 1; }
+    });
+    status.textContent = visible + " case(s) shown";
+  }
+  buttons.forEach(function (button) {
+    button.addEventListener("click", function () { apply(button.dataset.filter, button); });
+  });
+  if (buttons.length) { apply("all", buttons[0]); }
+})();
+</script>
+</body>
+</html>

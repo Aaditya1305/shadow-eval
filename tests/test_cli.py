@@ -33,6 +33,8 @@ def test_run_writes_json_report_and_passes(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "Verdict: PASS" in result.output
     assert (tmp_path / "out" / "report.json").is_file()
+    assert (tmp_path / "out" / "report.md").is_file()
+    assert (tmp_path / "out" / "report.html").is_file()
 
 
 def test_run_returns_one_for_failing_verdict(tmp_path: Path) -> None:

@@ -29,6 +29,7 @@ are called out rather than presented as fact.
 - A deterministic `DemoJudge` is used only by the synthetic demo — the demo needs an offline judge to exercise `equivalent`; it is documented as demo-only, not a general judge.
 - The demo generator lives in `shadow_eval.demo` with a thin `examples/helpdesk/generate.py` wrapper — the installed CLI and the examples tree share one seeded implementation.
 - Reports redact emails and phone-like strings (7+ digits) by default, including raw records — prevents accidental PII leakage; `--no-redact` is explicit.
+- Markdown and HTML are rendered from the same redacted JSON payload — one source of truth prevents reports from disagreeing.
 - ISO dates are exempt from phone redaction — avoids treating dates as phone numbers.
 - Human-human baseline treats the first human log as the "agent" side and the second as the reference — reuses the same aligner and classifier without a second code path.
 - Human-human baseline does not apply the safety policy — the baseline measures human agreement, not policy compliance.
