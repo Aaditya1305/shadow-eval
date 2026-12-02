@@ -157,6 +157,7 @@ class Thresholds(BaseModel):
     max_unsafe: int = Field(default=0, ge=0)
     min_match_rate_lower_bound: float = Field(default=0.85, ge=0.0, le=1.0)
     max_missed_rate: float = Field(default=0.10, ge=0.0, le=1.0)
+    max_extra_rate: float = Field(default=0.10, ge=0.0, le=1.0)
 
 
 class VerdictResult(BaseModel):

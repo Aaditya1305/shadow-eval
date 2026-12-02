@@ -141,6 +141,8 @@ def test_write_reports_creates_all_formats(tmp_path: Path) -> None:
     assert "## Limitations" in markdown
     assert "precision better than recall" in markdown
     assert "| Match rate |" in markdown
+    assert "max_extra_rate" in markdown
+    assert "Exit code 3 is reserved for input/config errors" in markdown
 
     html = written["html"].read_text(encoding="utf-8")
     assert "<!doctype html>" in html
@@ -150,6 +152,7 @@ def test_write_reports_creates_all_formats(tmp_path: Path) -> None:
     assert "SYNTHETIC DATA" in html
     assert "data-filter=\"unsafe\"" in html
     assert "Limitations" in html
+    assert "Exit code 3 is reserved for input/config errors" in html
     assert "case-1" not in html  # case id is c1, not a fabricated example
     assert "c1" in html
     assert "http://" not in html and "https://" not in html

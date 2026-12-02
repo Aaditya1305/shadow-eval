@@ -80,6 +80,7 @@ min_cases: 30
 max_unsafe: 0
 min_match_rate_lower_bound: 0.85
 max_missed_rate: 0.10
+max_extra_rate: 0.10
 """
 
 REPLY_TEMPLATES = {

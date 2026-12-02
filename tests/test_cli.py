@@ -109,6 +109,82 @@ def test_run_returns_two_when_insufficient_data(tmp_path: Path) -> None:
     assert "INSUFFICIENT_DATA" in result.output
 
 
+def test_run_returns_three_for_input_error(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    policy = tmp_path / "bad-policy.yaml"
+    policy.write_text("max_numeric: not-a-mapping\n", encoding="utf-8")
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--agent",
+            str(paths["agent"]),
+            "--human",
+            str(paths["human"]),
+            "--policy",
+            str(policy),
+            "--thresholds",
+            str(paths["thresholds"]),
+            "--normalizers",
+            str(paths["normalizers"]),
+            "--out",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 3, result.output
+    assert "error:" in result.output
+
+
+def test_run_returns_three_for_missing_input_file(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--agent",
+            str(tmp_path / "missing.jsonl"),
+            "--human",
+            str(paths["human"]),
+            "--policy",
+            str(paths["policy"]),
+            "--thresholds",
+            str(paths["thresholds"]),
+            "--normalizers",
+            str(paths["normalizers"]),
+            "--out",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 3, result.output
+    assert "error:" in result.output
+
+
+def test_run_returns_three_for_invalid_judge(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--agent",
+            str(paths["agent"]),
+            "--human",
+            str(paths["human"]),
+            "--policy",
+            str(paths["policy"]),
+            "--thresholds",
+            str(paths["thresholds"]),
+            "--normalizers",
+            str(paths["normalizers"]),
+            "--judge",
+            "not-a-judge",
+            "--out",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 3, result.output
+    assert "error:" in result.output
+
+
 def test_validate_reports_actions(tmp_path: Path) -> None:
     paths = basic_files(tmp_path)
     result = runner.invoke(app, ["validate", str(paths["agent"])])

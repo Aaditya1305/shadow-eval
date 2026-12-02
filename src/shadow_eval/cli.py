@@ -8,7 +8,7 @@ import typer
 
 from shadow_eval.adapters import load_input
 from shadow_eval.demo import run_demo
-from shadow_eval.exceptions import ShadowEvalError
+from shadow_eval.exceptions import ConfigError, ShadowEvalError
 from shadow_eval.judge import DemoJudge, LLMJudge, NullJudge
 from shadow_eval.models import Source
 from shadow_eval.pipeline import run_files
@@ -28,7 +28,7 @@ def _judge(name: str) -> NullJudge | LLMJudge | DemoJudge:
         return DemoJudge()
     if name == "llm":
         return LLMJudge.from_env()
-    raise typer.BadParameter("judge must be one of: null, demo, llm")
+    raise ConfigError("judge must be one of: null, demo, llm")
 
 
 def _print_verdict(result) -> None:
@@ -65,19 +65,19 @@ def _print_verdict(result) -> None:
 
 @app.command()
 def run(
-    agent: Path = typer.Option(..., "--agent", exists=True, dir_okay=False, help="Agent JSONL"),
-    human: Path = typer.Option(..., "--human", exists=True, dir_okay=False, help="Human log"),
-    policy: Path = typer.Option(..., "--policy", exists=True, help="Policy YAML"),
-    thresholds: Path = typer.Option(..., "--thresholds", exists=True, help="Thresholds YAML"),
+    agent: Path = typer.Option(..., "--agent", help="Agent JSONL"),
+    human: Path = typer.Option(..., "--human", help="Human log"),
+    policy: Path = typer.Option(..., "--policy", help="Policy YAML"),
+    thresholds: Path = typer.Option(..., "--thresholds", help="Thresholds YAML"),
     out: Path = typer.Option(Path("report"), "--out", help="Report directory"),
     normalizers: Path | None = typer.Option(
-        None, "--normalizers", exists=True, help="Normaliser config YAML"
+        None, "--normalizers", help="Normaliser config YAML"
     ),
     judge_name: str = typer.Option("null", "--judge", help="null, demo or llm"),
     seed: int = typer.Option(42, "--seed", help="Canary seed"),
     redact: bool = typer.Option(True, "--redact/--no-redact", help="Redact emails and phones"),
     baseline: Path | None = typer.Option(
-        None, "--human2", exists=True, dir_okay=False, help="Second human log for baseline"
+        None, "--human2", help="Second human log for baseline"
     ),
     agent_format: str = typer.Option("auto", "--agent-format"),
     human_format: str = typer.Option("auto", "--human-format"),
@@ -86,10 +86,10 @@ def run(
         None, "--case-id-field", help="Case id field for experimental Foreguard ledgers"
     ),
     case_map: Path | None = typer.Option(
-        None, "--case-map", exists=True, help="Foreguard field mapping YAML"
+        None, "--case-map", help="Foreguard field mapping YAML"
     ),
     csv_map: Path | None = typer.Option(
-        None, "--human-csv-map", exists=True, help="CSV column mapping YAML"
+        None, "--human-csv-map", help="CSV column mapping YAML"
     ),
 ) -> None:
     """Run the full pipeline and write reports."""
@@ -114,7 +114,7 @@ def run(
         report_paths = write_reports(result, out, redact=redact)
     except ShadowEvalError as exc:
         typer.echo(f"error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
+        raise typer.Exit(code=3) from exc
 
     _print_verdict(result)
     typer.echo(f"Report: {report_paths['html']}")

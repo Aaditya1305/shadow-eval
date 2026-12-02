@@ -61,6 +61,7 @@
   .verdict p { margin: 0 0 .5rem; }
   .verdict ul { margin: .3rem 0 0; padding-left: 1.2rem; }
   .exit { color: var(--muted); font-family: var(--code); font-size: .8rem; }
+  .exit-note { margin: .6rem 0 2.4rem; color: var(--muted); font-size: .8rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.4rem; }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: .55rem; padding: 1.2rem; }
   table { width: 100%; border-collapse: collapse; font-size: .9rem; }
@@ -159,6 +160,10 @@
       {% endif %}
     </div>
   </section>
+
+  <p class="exit-note">
+    Exit code 3 is reserved for input/config errors; no report is written in that case.
+  </p>
 
   <section class="grid">
     <div class="panel">

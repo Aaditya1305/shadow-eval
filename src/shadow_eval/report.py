@@ -201,6 +201,11 @@ def render_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append(f"Exit code: {verdict['exit_code']}")
     lines.append("")
+    lines.append(
+        "Exit code 3 is reserved for input/config errors; no report is written "
+        "in that case."
+    )
+    lines.append("")
     if verdict["reasons"]:
         lines.append("### Failing reasons")
         lines.append("")

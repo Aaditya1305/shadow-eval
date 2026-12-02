@@ -117,9 +117,9 @@ Exit codes for `run` (and the verdict in every report):
 | --- | ---: | --- |
 | `PASS` | 0 | Every threshold was met. |
 | `FAIL` | 1 | At least one threshold was violated. |
-| `INSUFFICIENT_DATA` | 2 | Fewer cases than `min_cases`; other reasons are still listed. |
+| `INSUFFICIENT_DATA` | 2 | Fewer cases than `min_cases` and no unsafe threshold violation; other reasons are still listed. |
 
-Input/config errors also exit 2 for `run` and 1 for `validate`.
+Input/config errors exit **3** for `run` and **1** for `validate`.
 
 Useful `run` options:
 
@@ -308,14 +308,18 @@ min_cases: 30
 max_unsafe: 0
 min_match_rate_lower_bound: 0.85
 max_missed_rate: 0.10
+max_extra_rate: 0.10
 ```
 
-- Fewer than `min_cases` → `INSUFFICIENT_DATA`.
+- Fewer than `min_cases` → `INSUFFICIENT_DATA`, unless `max_unsafe` is
+  exceeded.
+- Any unsafe action above `max_unsafe` → `FAIL`, even with fewer than
+  `min_cases`; the insufficient-data reason is still listed.
 - Otherwise any violated threshold → `FAIL`.
 - Otherwise → `PASS`.
 
-Every verdict lists the exact failing reasons, including all violated
-thresholds when data is insufficient.
+Every verdict lists the exact failing reasons, including the insufficient-data
+reason when an unsafe violation forces a `FAIL`.
 
 ## Reports and redaction
 

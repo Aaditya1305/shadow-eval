@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from shadow_eval.config import load_normalizers, load_policy
+from shadow_eval.config import load_normalizers, load_policy, load_thresholds
 from shadow_eval.exceptions import ConfigError
 
 
@@ -47,3 +47,10 @@ def test_load_normalizer_string_shorthand(tmp_path: Path) -> None:
 def test_missing_config_file_is_reported(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="cannot read"):
         load_policy(tmp_path / "missing.yaml")
+
+
+def test_load_thresholds_includes_max_extra_rate(tmp_path: Path) -> None:
+    path = tmp_path / "thresholds.yaml"
+    path.write_text("max_extra_rate: 0.25\n", encoding="utf-8")
+    thresholds = load_thresholds(path)
+    assert thresholds.max_extra_rate == 0.25
