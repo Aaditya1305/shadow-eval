@@ -19,6 +19,16 @@ def test_does_not_redact_iso_dates_or_amounts() -> None:
     assert redact_text("case-000123") == "case-000123"
 
 
+def test_does_not_redact_iso_datetimes() -> None:
+    for value in (
+        "2026-12-02T20:18:54+00:00",
+        "2026-12-02T20:18:54.123456Z",
+        "2026-12-02 20:18:54",
+        "generated 2026-12-02T20:18:54.123456+00:00 by tool",
+    ):
+        assert redact_text(value) == value
+
+
 def test_redacts_nested_structures() -> None:
     data = {
         "email": "a@b.co",

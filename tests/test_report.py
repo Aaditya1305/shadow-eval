@@ -34,6 +34,7 @@ def test_payload_has_verdict_metrics_cases_and_limitations(tmp_path: Path) -> No
         redact=True,
     )
     assert payload["verdict"]["verdict"] == "PASS"
+    assert payload["generated_at"] == "2026-01-01T00:00:00+00:00"
     assert payload["metrics"]["cases"] == 2
     assert payload["canary"]["seed"] == 4
     assert len(payload["canary"]["case_ids"]) == 1

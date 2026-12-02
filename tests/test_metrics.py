@@ -150,6 +150,24 @@ def test_human_baseline_reuses_alignment() -> None:
     assert baseline.labels["substantive"] == 1
 
 
+def test_human_baseline_match_denominator_is_aligned_pairs() -> None:
+    primary = [
+        make_action(case_id="c1", source=Source.HUMAN, action_type="tag", target="vip"),
+        make_action(case_id="c2", source=Source.HUMAN, action_type="tag", target="vip"),
+    ]
+    reference = [
+        make_action(case_id="c1", source=Source.HUMAN, action_type="tag", target="vip"),
+        make_action(case_id="c3", source=Source.HUMAN, action_type="tag", target="vip"),
+    ]
+    baseline = human_baseline(
+        primary, reference, normalizers=NormalizerConfig(), judge=NullJudge()
+    )
+    assert baseline.aligned_pairs == 1
+    assert baseline.match.denominator == 1
+    assert baseline.labels["extra"] == 1
+    assert baseline.labels["missed"] == 1
+
+
 def test_metrics_from_classifier_smoke() -> None:
     agents = [make_action(case_id="c1")]
     humans = [

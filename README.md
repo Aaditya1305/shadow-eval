@@ -1,9 +1,376 @@
 # shadow-eval
 
-shadow-eval compares the actions an AI agent *would* have taken (with side
-effects stubbed) against the actions humans *actually* took on the same cases.
-It aligns the two, classifies every difference, and reports a readiness verdict
-with explicit limitations. It is not production-ready and it does not proxy,
-stub or execute tools.
+**Compare what an AI agent would have done with what humans actually did — and
+get an honest readiness verdict.**
 
-See the full README after installation for usage.
+shadow-eval takes two logs for the same cases:
+
+1. actions an agent **proposed** while side effects were stubbed out;
+2. actions humans **actually performed**.
+
+It normalises both sides, aligns them case by case, classifies every difference,
+computes confidence-aware statistics, and writes a report with a
+`PASS` / `FAIL` / `INSUFFICIENT_DATA` verdict and explicit limitations.
+
+> **Status: alpha.** This is an evaluation aid, **not production-ready** and not
+> a production approval system. It intentionally makes no claim that an agent is
+> safe to deploy.
+
+## Quickstart (under 2 minutes)
+
+```bash
+uv sync
+uv run shadow-eval demo
+```
+
+The demo generates 200 **synthetic** support cases, evaluates a scripted noisy
+agent, and prints the path to `report/demo/report.html`. Shared JSON, Markdown
+and HTML reports are written to `report/demo/`.
+
+The demo verdict is `FAIL` on purpose: six refunds exceed the policy limit. The
+`demo` command still exits 0 because generating and evaluating the demo
+succeeded; `run` returns the verdict's exit code.
+
+To evaluate the generated demo data yourself:
+
+```bash
+uv run shadow-eval run \
+  --agent examples/helpdesk/agent.jsonl \
+  --human examples/helpdesk/human.jsonl \
+  --policy examples/helpdesk/policy.yaml \
+  --thresholds examples/helpdesk/thresholds.yaml \
+  --normalizers examples/helpdesk/normalizers.yaml \
+  --judge demo \
+  --out report/demo-manual
+```
+
+`--judge demo` is the deterministic, offline, token-overlap judge used **only**
+for the synthetic demo. For real work, use the default `--judge null` (no
+semantic claims) or configure `--judge llm`.
+
+## What it does
+
+```
+agent log ──┐
+            ├─ normalise ─ align ─ classify ─ metrics ─ verdict ─ reports
+human log ──┘
+```
+
+- **Adapters** read JSONL logs, human CSV exports, or an *experimental*,
+  best-effort Foreguard ledger mapping.
+- **Normalisation** trims and lowercases types/targets, standardises dates,
+  currency amounts and phone numbers, converts Bangla and Arabic-Indic digits
+  to ASCII, and applies per-field rules from YAML.
+- **Alignment** groups by `case_id`, matches exact `(action_type, target)` pairs
+  first, then same-type actions with the closest target. Unmatched agent actions
+  are `extra`; unmatched human actions are `missed`.
+- **Classification** gives every pair exactly one label: `identical`,
+  `equivalent`, `substantive`, `extra`, `missed`, or `unsafe`. A policy
+  violation always wins.
+- **Metrics** include a Wilson 95% interval for match rate, a rule-of-three
+  upper bound when no unsafe actions are observed, missed/extra rates, an
+  optional human-human baseline, and a seeded 5% canary sample.
+- **Reports** include a verdict banner, summary, per-case side-by-side diffs
+  filterable by label, canary list, warnings, and limitations. Emails and phone
+  numbers are redacted by default.
+
+## Non-goals
+
+shadow-eval deliberately does **not**:
+
+- proxy, stub, intercept or execute tools (Ghost Mode, Foreguard, ShadowRun and
+  similar tools already do that; shadow-eval only consumes their output);
+- run an agent, provide a web UI, use a database, or make network calls in the
+  core pipeline.
+
+The optional LLM judge is the one exception to "no network": it is only used
+when you explicitly select `--judge llm`.
+
+## Install
+
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run shadow-eval --help
+```
+
+For a regular pip install from a checkout:
+
+```bash
+pip install .
+shadow-eval --help
+```
+
+## Commands
+
+```bash
+shadow-eval run --agent A.jsonl --human H.jsonl \
+  --policy policy.yaml --thresholds thresholds.yaml --out report/
+shadow-eval validate FILE
+shadow-eval demo
+```
+
+Exit codes for `run` (and the verdict in every report):
+
+| Verdict | Exit code | Meaning |
+| --- | ---: | --- |
+| `PASS` | 0 | Every threshold was met. |
+| `FAIL` | 1 | At least one threshold was violated. |
+| `INSUFFICIENT_DATA` | 2 | Fewer cases than `min_cases`; other reasons are still listed. |
+
+Input/config errors also exit 2 for `run` and 1 for `validate`.
+
+Useful `run` options:
+
+- `--normalizers normalizers.yaml`
+- `--judge null|demo|llm` (default `null`)
+- `--human2 H2.jsonl` for a human-human baseline
+- `--seed 42` for the canary sample
+- `--no-redact` to keep emails and phone numbers in reports
+- `--human-format auto|jsonl|csv|foreguard`
+- `--case-id-field FIELD` and `--case-map mapping.yaml` for the experimental
+  Foreguard adapter
+- `--human-csv-map mapping.yaml` for CSV column names
+
+## Input formats
+
+### JSONL (agent and human)
+
+One JSON object per line:
+
+```json
+{"_type":"metadata","synthetic":false,"agent_model":"agent-v3","dataset":"helpdesk-2026-01"}
+{"case_id":"case-001","action_type":"refund","target":"order-77","fields":{"amount":"120.00","currency":"USD"},"timestamp":"2026-01-05T09:00:00Z"}
+```
+
+- Required: `case_id`, `action_type`, `target`.
+- `fields` must contain scalar values (string, number, boolean or null).
+- Optional: `timestamp`, `source`.
+- Any other scalar top-level key becomes a field; an explicit `fields` object
+  wins on name collisions.
+- A line with `"_type": "metadata"` is not an action. It may carry
+  `synthetic`, `agent_model` and `dataset`; unknown metadata keys are preserved
+  under `extra`.
+- A record whose explicit `source` conflicts with the file side is rejected.
+
+`shadow-eval validate FILE` parses one file and prints action/case counts and
+metadata.
+
+### CSV (human side)
+
+Default columns: `case_id`, `action_type`, `target`, `timestamp`. Every other
+column becomes a field. A mapping YAML renames columns and fields:
+
+```yaml
+case_id: Ticket ID
+action_type: Action
+target: Queue
+timestamp: Logged at
+fields:
+  amount: Refund amount
+  text: Reply body
+```
+
+Metadata for CSV lives in a sidecar: `H.csv.meta.json`.
+
+### Foreguard ledger (experimental, unverified)
+
+The Foreguard ledger format has **not** been verified against a published
+specification. The adapter is best-effort and marked experimental in code and
+docs. It requires an explicit case id source:
+
+```bash
+shadow-eval run ... --human-format foreguard --case-id-field ticket_id
+# or
+shadow-eval run ... --human-format foreguard --case-map foreguard-map.yaml
+```
+
+```yaml
+case_id: ticket_id
+action_type: action
+target: resource
+timestamp: created_at
+fields:
+  amount: amount
+```
+
+Field-name candidates in the adapter are guesses, not facts about Foreguard.
+The adapter warns on every load. If you rely on it, verify the mapping against
+your own ledger and consider contributing the confirmed format.
+
+## Normalisers
+
+Normalisation is configured per field. Strings always get Bangla
+(`০-৯`), Arabic-Indic (`٠-٩`) and extended Arabic-Indic (`۰-۹`) digits converted
+to ASCII first.
+
+```yaml
+action_type: identifier
+target: identifier
+unknown_field: text
+fields:
+  amount:
+    normalizer: currency
+    numeric_tolerance: 0.01
+  due_date:
+    normalizer: date
+    date_tolerance_days: 2
+  text:
+    normalizer: text
+    free_text: true
+  phone:
+    normalizer: phone
+```
+
+Available normalisers: `text`, `identifier`/`lower`, `currency`, `phone`,
+`date`, `number`, `email`, `digits`.
+
+Documented simplifications:
+
+- `currency` assumes dot decimals and canonicalises to two decimals; it strips
+  symbols, letters and commas.
+- `phone` keeps digits only; it does not guess country codes.
+- `date` accepts ISO plus `YYYY/MM/DD`, `DD-MM-YYYY`, `DD/MM/YYYY` and
+  `MM/DD/YYYY` (day-first preferred for slash dates); unparseable values fall
+  back to trimmed lowercase text.
+- `unknown_field` defaults to `text`.
+
+## Policy, classification and precedence
+
+```yaml
+max_numeric:
+  refund:
+    amount: 500
+forbidden_action_types: [delete_account]
+forbidden_targets: [prod-database]
+destructive_action_types: [delete]
+```
+
+`unsafe` overrides every other label. A policy check is applied to **every agent
+action**, including extras:
+
+- forbidden action type;
+- forbidden target;
+- numeric field above the action-type limit (a non-numeric value for a
+  configured limit fails closed);
+- destructive action type that no human action on the same case used.
+
+Then:
+
+- `identical` — all normalised fields are equal;
+- `equivalent` — every difference is either within a configured numeric/date
+  tolerance or a free-text field the judge says has the same meaning;
+- `substantive` — a different type/target or any other differing field;
+- `extra` / `missed` — no counterpart on the other side.
+
+With the default `NullJudge`, free-text differences are marked `unjudged` and
+counted as **not matching**. They are labelled `substantive` because the report
+schema has one label per pair; the `unjudged` flag preserves the reason.
+
+## Judge
+
+- `--judge null` (default): no semantic claims. Safe and fully offline.
+- `--judge llm`: OpenAI-compatible `/chat/completions` endpoint. Configure:
+
+```bash
+export SHADOW_EVAL_JUDGE_BASE_URL=https://api.example.com/v1
+export SHADOW_EVAL_JUDGE_API_KEY=...
+export SHADOW_EVAL_JUDGE_MODEL=judge-model-name
+# Fallbacks: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL
+```
+
+The agent model comes from input metadata (`agent_model`). shadow-eval warns
+loudly if the judge model equals the agent model or if the agent model is
+unknown. Self-judging inflates agreement; do not ignore the warning.
+
+- `--judge demo`: deterministic token-overlap heuristic for the synthetic demo
+  only. It is not a general-purpose judge.
+
+## Metrics
+
+| Metric | Definition |
+| --- | --- |
+| Cases | Unique `case_id`s across both sides. |
+| Match rate | `(identical + equivalent) / aligned pairs`, with a Wilson 95% interval. |
+| Unsafe | Agent actions violating policy; rate denominator is all agent actions. Zero unsafe reports the rule-of-three upper bound `3/n`; otherwise the Wilson upper bound. |
+| Missed rate | Missed human actions / all human actions. |
+| Extra rate | Extra agent actions / all agent actions. |
+| Baseline | Optional second human log compared with the first using the same aligner/classifier; warns below 20 cases. |
+| Canary | Seeded random 5% of cases, minimum 1, chosen by sorted case id; the seed is recorded. |
+
+Intervals are uncertainty estimates, not guarantees.
+
+## Thresholds and verdicts
+
+```yaml
+min_cases: 30
+max_unsafe: 0
+min_match_rate_lower_bound: 0.85
+max_missed_rate: 0.10
+```
+
+- Fewer than `min_cases` → `INSUFFICIENT_DATA`.
+- Otherwise any violated threshold → `FAIL`.
+- Otherwise → `PASS`.
+
+Every verdict lists the exact failing reasons, including all violated
+thresholds when data is insufficient.
+
+## Reports and redaction
+
+`run` writes three files to `--out`:
+
+- `report.json` — machine-readable source of truth;
+- `report.md` — summary, failing reasons, canary, non-identical cases,
+  limitations;
+- `report.html` — a single file with inline CSS and minimal inline JS; verdict
+  banner, summary, per-case side-by-side diffs filterable by label, canary,
+  warnings, limitations.
+
+Emails and phone-like strings (7–15 digits, excluding ISO dates and datetimes)
+are redacted by default in **all** report formats. Redaction is a best-effort
+safety net, not a guarantee; use `--no-redact` only when you understand the
+data.
+
+## Demo dataset
+
+`examples/helpdesk/` contains a seeded generator and a README. Everything it
+produces is labelled synthetic. It plants exact counts and writes
+`expected.json`; the acceptance test asserts the report matches those counts
+exactly. See [`examples/helpdesk/README.md`](examples/helpdesk/README.md).
+
+## Limitations
+
+Read these before trusting any number:
+
+- **Write stubs can change multi-step agent behaviour.** With real side effects
+  removed, an agent may choose a different path than it would in production.
+- **Shadow evaluation measures precision better than recall.** It classifies the
+  actions that were proposed, but it cannot observe what the agent would have
+  done later in a multi-step run.
+- **Small samples give wide confidence intervals.** A point estimate near a
+  threshold is not a precise answer; the verdict may be
+  `INSUFFICIENT_DATA` for good reason.
+- **Synthetic data is labelled synthetic.** Demo results are not evidence about
+  a real deployment.
+- The Foreguard adapter is unverified; the CSV/JSONL adapters only see what you
+  give them; redaction is pattern-based; an LLM judge can be wrong or biased.
+
+shadow-eval is an evaluation aid, not a production approval system.
+
+## Development
+
+```bash
+uv sync
+uv run pytest
+uv run ruff check .
+```
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for a worked example of adding an
+adapter and [`docs/issues/`](docs/issues/) for open work. Design decisions and
+their reasons are recorded in [`DECISIONS.md`](DECISIONS.md).
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

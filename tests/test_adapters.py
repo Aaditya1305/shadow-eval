@@ -111,7 +111,7 @@ def test_foreguard_requires_explicit_case_id(tmp_path: Path) -> None:
         tmp_path / "ledger.jsonl",
         [{"tool": "refund", "resource": "order-1", "args": {"amount": 10}}],
     )
-    with pytest.raises(AdapterError, match="case-id-field"):
+    with pytest.warns(ExperimentalWarning), pytest.raises(AdapterError, match="case-id-field"):
         load_input(path, source=Source.HUMAN, fmt="foreguard")
 
 

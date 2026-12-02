@@ -143,3 +143,63 @@ def test_demo_command_generates_and_reports(tmp_path: Path) -> None:
     assert (tmp_path / "report" / "report.md").is_file()
     assert (tmp_path / "report" / "report.html").is_file()
     assert (tmp_path / "helpdesk" / "expected.json").is_file()
+
+
+def test_run_can_disable_redaction(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    agent = write_jsonl(
+        tmp_path / "pii-agent.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "reply",
+                "target": "customer",
+                "text": "email alice@example.com",
+            },
+            {
+                "case_id": "c2",
+                "action_type": "reply",
+                "target": "customer",
+                "text": "email alice@example.com",
+            },
+        ],
+    )
+    human = write_jsonl(
+        tmp_path / "pii-human.jsonl",
+        [
+            {
+                "case_id": "c1",
+                "action_type": "reply",
+                "target": "customer",
+                "text": "email alice@example.com",
+            },
+            {
+                "case_id": "c2",
+                "action_type": "reply",
+                "target": "customer",
+                "text": "email alice@example.com",
+            },
+        ],
+    )
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--agent",
+            str(agent),
+            "--human",
+            str(human),
+            "--policy",
+            str(paths["policy"]),
+            "--thresholds",
+            str(paths["thresholds"]),
+            "--normalizers",
+            str(paths["normalizers"]),
+            "--out",
+            str(tmp_path / "out"),
+            "--no-redact",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    report = (tmp_path / "out" / "report.json").read_text(encoding="utf-8")
+    assert "alice@example.com" in report

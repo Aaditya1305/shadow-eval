@@ -13,13 +13,19 @@ from typing import Any
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE_CANDIDATE_RE = re.compile(r"(?<![\w])\+?\d[\d\s().-]{5,}\d(?![\w])")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+ISO_DATETIME_RE = re.compile(
+    r"\b\d{4}-\d{2}-\d{2}"
+    r"(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b"
+)
 DIGITS_RE = re.compile(r"\D")
 
 EMAIL_TOKEN = "[REDACTED_EMAIL]"
 PHONE_TOKEN = "[REDACTED_PHONE]"
 
 
-def _replace_phone(match: re.Match[str]) -> str:
+def _replace_phone(match: re.Match[str], protected: list[tuple[int, int]]) -> str:
+    if any(start <= match.start() < end for start, end in protected):
+        return match.group(0)
     text = match.group(0)
     digits = DIGITS_RE.sub("", text)
     if len(digits) < 7 or len(digits) > 15:
@@ -31,7 +37,12 @@ def _replace_phone(match: re.Match[str]) -> str:
 
 def redact_text(value: str) -> str:
     without_email = EMAIL_RE.sub(EMAIL_TOKEN, value)
-    return PHONE_CANDIDATE_RE.sub(_replace_phone, without_email)
+    protected = [
+        (match.start(), match.end()) for match in ISO_DATETIME_RE.finditer(without_email)
+    ]
+    return PHONE_CANDIDATE_RE.sub(
+        lambda match: _replace_phone(match, protected), without_email
+    )
 
 
 def redact_data(value: Any) -> Any:

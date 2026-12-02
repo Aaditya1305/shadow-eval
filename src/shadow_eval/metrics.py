@@ -123,9 +123,10 @@ def human_baseline(
         pairs, policy=Policy(), config=normalizers, judge=judge
     )
     cases = len({result.pair.case_id for result in classified})
+    aligned_pairs = sum(1 for result in classified if result.pair.is_aligned)
     labels = Counter(result.label.value for result in classified)
     matched = labels[Label.IDENTICAL.value] + labels[Label.EQUIVALENT.value]
-    match = rate_estimate(matched, len(classified))
+    match = rate_estimate(matched, aligned_pairs)
     warning = None
     if cases < 20:
         warning = (
@@ -134,7 +135,7 @@ def human_baseline(
         )
     return BaselineResult(
         cases=cases,
-        aligned_pairs=sum(1 for result in classified if result.pair.is_aligned),
+        aligned_pairs=aligned_pairs,
         labels={label.value: labels.get(label.value, 0) for label in Label},
         match=match,
         warning=warning,

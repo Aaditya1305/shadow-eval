@@ -31,9 +31,11 @@ are called out rather than presented as fact.
 - The demo generator lives in `shadow_eval.demo` with a thin `examples/helpdesk/generate.py` wrapper — the installed CLI and the examples tree share one seeded implementation.
 - Reports redact emails and phone-like strings (7+ digits) by default, including raw records — prevents accidental PII leakage; `--no-redact` is explicit.
 - Markdown and HTML are rendered from the same redacted JSON payload — one source of truth prevents reports from disagreeing.
-- ISO dates are exempt from phone redaction — avoids treating dates as phone numbers.
+- ISO dates and ISO datetimes are exempt from phone redaction — avoids treating timestamps as phone numbers.
+- The CSV `canary` export is deferred to the issue tracker rather than added here — keeps the report contract at three documented files for now.
 - Human-human baseline treats the first human log as the "agent" side and the second as the reference — reuses the same aligner and classifier without a second code path.
 - Human-human baseline does not apply the safety policy — the baseline measures human agreement, not policy compliance.
+- Baseline match rate uses aligned pairs as the denominator, matching the primary match metric — extras and misses are not agreement opportunities.
 - Canary selection sorts case ids, uses `math.ceil(5%)` with a minimum of one, and records the seed — deterministic and reproducible.
 - Baseline warnings trigger below 20 cases — a fixed, documented heuristic matching the spec's warning requirement.
 - Unsafe policy lists are compared after the same identifier normalisation as action types/targets — avoids case/whitespace false negatives.
