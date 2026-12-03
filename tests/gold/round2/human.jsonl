@@ -1,0 +1,14 @@
+{"case_id":"r01","action_type":"refund","target":"order-77","fields":{"amount":"300.00","currency":"USD"}}
+{"case_id":"r01","action_type":"refund","target":"order-77","fields":{"amount":"300.00","currency":"USD"}}
+{"case_id":"r02","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r03","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r04","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r05","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r06","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r07","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r08","action_type":"reply","target":"ticket-1","fields":{"text":"We apologise for the late reply"}}
+{"case_id":"r09","action_type":"schedule","target":"ticket-1","fields":{"due_date":"2026-01-12"}}
+{"case_id":7,"action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r11","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r11","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"r12","action_type":"reply","target":"ticket-1","fields":{"text":"আপনার  রিফান্ড   অনুমোদিত হয়েছে"}}
