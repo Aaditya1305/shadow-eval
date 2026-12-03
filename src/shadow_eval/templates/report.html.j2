@@ -204,6 +204,15 @@
               <span class="ci">{{ payload.metrics.extra.count }}/{{ payload.metrics.extra.denominator }}</span>
             </td>
           </tr>
+          {% if payload.metrics.uncompared %}
+          <tr>
+            <th scope="row">Uncompared rate</th>
+            <td class="num">
+              {{ payload.metrics.uncompared.rate | pct }}
+              <span class="ci">{{ payload.metrics.uncompared.count }}/{{ payload.metrics.uncompared.denominator }}</span>
+            </td>
+          </tr>
+          {% endif %}
           <tr><th scope="row">Agent model</th><td class="num">{{ payload.metadata.agent_model or "unknown" }}</td></tr>
           <tr><th scope="row">Judge</th><td class="num">{{ payload.metadata.judge }}</td></tr>
           <tr><th scope="row">Canary seed</th><td class="num">{{ payload.canary.seed }}</td></tr>

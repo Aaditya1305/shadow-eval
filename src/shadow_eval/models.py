@@ -113,6 +113,7 @@ class ClassifiedPair(BaseModel):
     reasons: list[str] = Field(default_factory=list)
     diff_fields: list[str] = Field(default_factory=list)
     one_sided_fields: list[str] = Field(default_factory=list)
+    uncompared: bool = False
     unjudged: bool = False
 
 
@@ -149,6 +150,7 @@ class Metrics(BaseModel):
     unsafe: RateEstimate
     missed: RateEstimate
     extra: RateEstimate
+    uncompared: RateEstimate | None = None
     canary: CanarySample
     baseline: BaselineResult | None = None
 
@@ -159,6 +161,7 @@ class Thresholds(BaseModel):
     min_match_rate_lower_bound: float = Field(default=0.85, ge=0.0, le=1.0)
     max_missed_rate: float = Field(default=0.10, ge=0.0, le=1.0)
     max_extra_rate: float = Field(default=0.10, ge=0.0, le=1.0)
+    max_uncompared_rate: float = Field(default=0.05, ge=0.0, le=1.0)
 
 
 class VerdictResult(BaseModel):

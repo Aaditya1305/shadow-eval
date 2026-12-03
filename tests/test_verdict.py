@@ -12,6 +12,7 @@ def metrics(
     missed_rate: float | None = 0.02,
     human_actions: int = 100,
     extra_count: int = 0,
+    uncompared_rate: float | None = None,
 ) -> Metrics:
     return Metrics(
         cases=cases,
@@ -53,6 +54,17 @@ def metrics(
             rate=extra_count / 100,
             lower=0.0,
             upper=0.03,
+        ),
+        uncompared=(
+            None
+            if uncompared_rate is None
+            else RateEstimate(
+                count=int(uncompared_rate * 100),
+                denominator=100,
+                rate=uncompared_rate,
+                lower=0.0,
+                upper=0.1,
+            )
         ),
         canary={"seed": 1, "fraction": 0.05, "case_ids": ["c1"]},
     )
@@ -111,6 +123,17 @@ def test_extra_rate_fails() -> None:
 
 def test_extra_rate_at_limit_passes() -> None:
     result = evaluate_verdict(metrics(extra_count=10), Thresholds())
+    assert result.verdict is Verdict.PASS
+
+
+def test_uncompared_rate_fails() -> None:
+    result = evaluate_verdict(metrics(uncompared_rate=0.2), Thresholds())
+    assert result.verdict is Verdict.FAIL
+    assert any("uncompared rate" in reason for reason in result.reasons)
+
+
+def test_uncompared_rate_at_limit_passes() -> None:
+    result = evaluate_verdict(metrics(uncompared_rate=0.05), Thresholds())
     assert result.verdict is Verdict.PASS
 
 

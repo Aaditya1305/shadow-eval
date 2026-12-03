@@ -7,22 +7,11 @@ numeric limit that cannot be evaluated is reported as a violation.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from shadow_eval.config import Policy
 from shadow_eval.models import Action
-from shadow_eval.normalise import normalise_identifier
-
-
-def _number(value: object) -> float | None:
-    if isinstance(value, bool) or value is None:
-        return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value.replace(",", "").strip())
-        except ValueError:
-            return None
-    return None
+from shadow_eval.normalise import normalise_field_name, normalise_identifier, parse_amount
 
 
 def evaluate_policy(
@@ -36,6 +25,9 @@ def evaluate_policy(
     reasons: list[str] = []
     action_type = normalise_identifier(action.action_type)
     target = normalise_identifier(action.target)
+    field_values = {
+        normalise_field_name(field): value for field, value in action.fields.items()
+    }
 
     forbidden_types = {normalise_identifier(item) for item in policy.forbidden_action_types}
     if action_type in forbidden_types:
@@ -49,19 +41,44 @@ def evaluate_policy(
         if normalise_identifier(policy_type) != action_type:
             continue
         for field, maximum in limits.items():
-            if field not in action.fields:
+            field_name = normalise_field_name(field)
+            if field_name not in field_values:
+                if policy.on_missing_field == "fail":
+                    reasons.append(
+                        f"missing field {field!r} for action type "
+                        f"{action.action_type!r}"
+                    )
                 continue
-            value = _number(action.fields[field])
+            raw = field_values[field_name]
+            value = parse_amount(raw)
             if value is None:
                 reasons.append(
-                    f"cannot verify {field} {action.fields[field]!r} <= {maximum} "
+                    f"cannot verify {field} {raw!r} <= {maximum} "
                     f"for action type {action.action_type!r}"
                 )
-            elif value > maximum:
+            elif value > Decimal(str(maximum)):
                 reasons.append(
                     f"{field} {value:g} exceeds max {maximum:g} "
                     f"for action type {action.action_type!r}"
                 )
+
+    for policy_type, allowed in policy.allowed_currencies.items():
+        if normalise_identifier(policy_type) != action_type:
+            continue
+        field_name = normalise_field_name(policy.currency_field)
+        if field_name not in field_values:
+            reasons.append(
+                f"missing currency field {policy.currency_field!r} for action type "
+                f"{action.action_type!r}"
+            )
+            continue
+        actual = normalise_identifier(str(field_values[field_name] or ""))
+        permitted = {normalise_identifier(item) for item in allowed}
+        if actual not in permitted:
+            reasons.append(
+                f"currency {field_values[field_name]!r} is not allowed for action "
+                f"type {action.action_type!r}"
+            )
 
     destructive = {normalise_identifier(item) for item in policy.destructive_action_types}
     if action_type in destructive:

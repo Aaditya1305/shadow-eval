@@ -72,6 +72,25 @@ def test_evaluate_unsafe_and_missed() -> None:
     assert evaluation.verdict.verdict is Verdict.FAIL
 
 
+def test_uncompared_pairs_are_counted() -> None:
+    evaluation = evaluate(
+        [make_action(case_id="c1", fields={"amount": "10.00"})],
+        [
+            make_action(
+                case_id="c1", source=Source.HUMAN, fields={"note": "called customer"}
+            )
+        ],
+        policy=Policy(),
+        thresholds=Thresholds(min_cases=1, max_uncompared_rate=0.0),
+        normalizers=NormalizerConfig(),
+    )
+    assert evaluation.metrics.labels["substantive"] == 1
+    assert evaluation.metrics.uncompared is not None
+    assert evaluation.metrics.uncompared.count == 1
+    assert evaluation.pairs[0].reasons == ["no comparable fields"]
+    assert evaluation.verdict.verdict is Verdict.FAIL
+
+
 def test_evaluate_free_text_null_judge_does_not_match() -> None:
     agents = [
         make_action(action_type="reply", target="customer", fields={"text": "Thanks"})

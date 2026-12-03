@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 
 from shadow_eval.config import FieldRule, NormalizerConfig
@@ -11,8 +13,10 @@ from shadow_eval.normalise import (
     normalise_currency,
     normalise_date,
     normalise_identifier,
+    normalise_number,
     normalise_phone,
     normalise_scalar,
+    parse_amount,
 )
 
 
@@ -42,6 +46,40 @@ def test_currency_canonicalises_symbols_commas_and_bangla_digits() -> None:
     assert normalise_currency("unknown") == "unknown"
 
 
+def test_parse_amount_rejects_non_finite_and_empty() -> None:
+    assert parse_amount("NaN") is None
+    assert parse_amount("inf") is None
+    assert parse_amount("") is None
+    assert parse_amount("   ") is None
+
+
+def test_parse_amount_uses_the_last_separator_as_decimal() -> None:
+    assert parse_amount("1.200,50") == Decimal("1200.50")
+    assert parse_amount("1,200.50") == Decimal("1200.50")
+
+
+def test_parse_amount_lone_comma_with_three_digits_is_ambiguous() -> None:
+    assert parse_amount("1,500") is None
+    assert parse_amount("1,500", decimal_separator=".") == Decimal("1500")
+    assert parse_amount("1,500", decimal_separator=",") == Decimal("1.500")
+
+
+def test_parse_amount_handles_bangla_currency_digits() -> None:
+    assert parse_amount("৳১,২০০") is None
+    assert parse_amount("৳১,২০০", decimal_separator=".") == Decimal("1200")
+
+
+def test_currency_does_not_extract_a_number_from_arbitrary_text() -> None:
+    assert normalise_currency("500 USD and 100 BDT") == "500 USD and 100 BDT"
+    assert normalise_currency("1.200,50") == "1200.50"
+    assert normalise_currency("1,500") == "1,500"
+
+
+def test_currency_decimal_separator_is_configurable() -> None:
+    rule = FieldRule(normalizer="currency", decimal_separator=".")
+    assert normalise_scalar("1,500", rule) == "1500.00"
+
+
 def test_phone_keeps_digits_only() -> None:
     assert normalise_phone("+1 (555) 123-4567") == "15551234567"
     assert normalise_phone("০১৭১২-৩৪৫৬৭৮") == "01712345678"
@@ -65,6 +103,10 @@ def test_number_normaliser() -> None:
     assert normalise_scalar("42", rule) == 42
     assert normalise_scalar("4.5", rule) == 4.5
     assert normalise_scalar("n/a", rule) == "n/a"
+
+
+def test_number_normaliser_preserves_18_digit_integer() -> None:
+    assert normalise_number("123456789012345678") == 123456789012345678
 
 
 def test_normalise_action_uses_per_field_rules() -> None:
@@ -99,6 +141,19 @@ def test_normalise_action_uses_per_field_rules() -> None:
     }
     assert normalised.timestamp == "2026-12-03"
     assert normalised.raw == action.raw
+
+
+def test_normalise_action_strips_and_lowercases_field_names() -> None:
+    config = NormalizerConfig(fields={"amount": FieldRule(normalizer="currency")})
+    action = Action(
+        case_id="c1",
+        source=Source.AGENT,
+        action_type="refund",
+        target="order-1",
+        fields={" Amount ": "10.00"},
+    )
+    normalised = normalise_action(action, config)
+    assert normalised.fields == {"amount": "10.00"}
 
 
 def test_unknown_normalizer_is_rejected() -> None:

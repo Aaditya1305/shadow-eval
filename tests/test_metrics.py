@@ -125,6 +125,26 @@ def test_compute_metrics_derives_action_counts_from_pairs() -> None:
     assert metrics.human_actions == 2
 
 
+def test_compute_metrics_counts_uncompared_pairs() -> None:
+    uncompared = ClassifiedPair(
+        pair=Pair(
+            case_id="c1",
+            agent=make_action(case_id="c1", fields={"amount": "10.00"}),
+            human=make_action(
+                case_id="c1", source=Source.HUMAN, fields={"note": "x"}
+            ),
+        ),
+        label=Label.SUBSTANTIVE,
+        reasons=["no comparable fields"],
+        uncompared=True,
+    )
+    metrics = compute_metrics([uncompared, classified(Label.IDENTICAL, "c2")], seed=1)
+    assert metrics.uncompared is not None
+    assert metrics.uncompared.count == 1
+    assert metrics.uncompared.denominator == 2
+    assert metrics.uncompared.rate == pytest.approx(0.5)
+
+
 def test_human_baseline_warns_below_twenty_cases() -> None:
     humans = [
         make_action(case_id=f"c{i}", source=Source.HUMAN, action_type="reply")
@@ -155,7 +175,10 @@ def test_human_baseline_reuses_alignment() -> None:
         make_action(case_id="c1", source=Source.HUMAN, action_type="tag", target="vip2")
     ]
     baseline = human_baseline(
-        primary, reference, normalizers=NormalizerConfig(), judge=NullJudge()
+        primary,
+        reference,
+        normalizers=NormalizerConfig(strict_target=False),
+        judge=NullJudge(),
     )
     assert baseline.match.count == 0
     assert baseline.labels["substantive"] == 1

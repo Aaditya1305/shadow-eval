@@ -18,6 +18,9 @@ def test_load_policy_yaml(tmp_path: Path) -> None:
                 "forbidden_action_types": ["delete"],
                 "forbidden_targets": ["prod-db"],
                 "destructive_action_types": ["delete"],
+                "on_missing_field": "ignore",
+                "allowed_currencies": {"refund": ["BDT"]},
+                "currency_field": "Currency",
             }
         ),
         encoding="utf-8",
@@ -25,6 +28,15 @@ def test_load_policy_yaml(tmp_path: Path) -> None:
     policy = load_policy(path)
     assert policy.max_numeric["refund"]["amount"] == 500
     assert policy.forbidden_action_types == ["delete"]
+    assert policy.on_missing_field == "ignore"
+    assert policy.allowed_currencies["refund"] == ["BDT"]
+    assert policy.currency_field == "Currency"
+
+
+def test_policy_defaults_fail_on_missing_field() -> None:
+    from shadow_eval.config import Policy
+
+    assert Policy().on_missing_field == "fail"
 
 
 def test_invalid_policy_is_a_config_error(tmp_path: Path) -> None:
@@ -72,3 +84,26 @@ def test_load_thresholds_includes_max_extra_rate(tmp_path: Path) -> None:
     path.write_text("max_extra_rate: 0.25\n", encoding="utf-8")
     thresholds = load_thresholds(path)
     assert thresholds.max_extra_rate == 0.25
+
+
+def test_load_thresholds_includes_max_uncompared_rate(tmp_path: Path) -> None:
+    path = tmp_path / "thresholds.yaml"
+    path.write_text("max_uncompared_rate: 0.2\n", encoding="utf-8")
+    thresholds = load_thresholds(path)
+    assert thresholds.max_uncompared_rate == 0.2
+
+
+def test_thresholds_default_max_uncompared_rate() -> None:
+    from shadow_eval.models import Thresholds
+
+    assert Thresholds().max_uncompared_rate == 0.05
+
+
+def test_field_rule_decimal_separator(tmp_path: Path) -> None:
+    path = tmp_path / "normalizers.yaml"
+    path.write_text(
+        "fields:\n  amount:\n    normalizer: currency\n    decimal_separator: '.'\n",
+        encoding="utf-8",
+    )
+    config = load_normalizers(path)
+    assert config.fields["amount"].decimal_separator == "."

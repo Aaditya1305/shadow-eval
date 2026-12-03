@@ -60,6 +60,16 @@ def evaluate_verdict(metrics: Metrics, thresholds: Thresholds) -> VerdictResult:
             f"extra rate {metrics.extra.rate:.3f} exceeds {thresholds.max_extra_rate:.3f}"
         )
 
+    if metrics.uncompared is not None:
+        if metrics.uncompared.rate is None:
+            if metrics.aligned_pairs == 0:
+                reasons.append("uncompared rate is undefined (no aligned pairs)")
+        elif metrics.uncompared.rate > thresholds.max_uncompared_rate:
+            reasons.append(
+                f"uncompared rate {metrics.uncompared.rate:.3f} exceeds "
+                f"{thresholds.max_uncompared_rate:.3f}"
+            )
+
     if unsafe_violation:
         verdict = Verdict.FAIL
     elif insufficient:

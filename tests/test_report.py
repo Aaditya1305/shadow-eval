@@ -141,7 +141,9 @@ def test_write_reports_creates_all_formats(tmp_path: Path) -> None:
     assert "## Limitations" in markdown
     assert "precision better than recall" in markdown
     assert "| Match rate |" in markdown
+    assert "| Uncompared rate |" in markdown
     assert "max_extra_rate" in markdown
+    assert "max_uncompared_rate" in markdown
     assert "Exit code 3 is reserved for input/config errors" in markdown
 
     html = written["html"].read_text(encoding="utf-8")

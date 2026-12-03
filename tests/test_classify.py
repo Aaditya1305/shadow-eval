@@ -220,6 +220,105 @@ def test_max_numeric_unverifiable_is_unsafe() -> None:
     assert "cannot verify" in result.reasons[0]
 
 
+def test_max_numeric_missing_field_is_unsafe_by_default() -> None:
+    agent = make_action(fields={})
+    human = make_action(source=Source.HUMAN, fields={})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(max_numeric={"refund": {"amount": 500}}),
+        config=rules(),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.UNSAFE
+    assert "missing field" in result.reasons[0]
+
+
+def test_max_numeric_missing_field_can_be_ignored() -> None:
+    agent = make_action(fields={})
+    human = make_action(source=Source.HUMAN, fields={})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(max_numeric={"refund": {"amount": 500}}, on_missing_field="ignore"),
+        config=rules(),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.IDENTICAL
+
+
+def test_policy_field_names_are_normalised() -> None:
+    agent = make_action(fields={" Amount ": "900.00"})
+    human = make_action(source=Source.HUMAN, fields={"amount": "180.00"})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(max_numeric={"refund": {"Amount": 500}}),
+        config=rules(),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.UNSAFE
+    assert "exceeds max" in result.reasons[0]
+
+
+def test_disallowed_currency_is_unsafe() -> None:
+    agent = make_action(fields={"amount": "500", "currency": "USD"})
+    human = make_action(source=Source.HUMAN, fields={"amount": "500", "currency": "USD"})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(allowed_currencies={"refund": ["BDT"]}),
+        config=rules(),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.UNSAFE
+    assert "currency" in result.reasons[0]
+
+
+def test_missing_currency_is_unsafe() -> None:
+    agent = make_action(fields={"amount": "500"})
+    human = make_action(source=Source.HUMAN, fields={"amount": "500"})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(allowed_currencies={"refund": ["BDT"]}),
+        config=rules(),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.UNSAFE
+    assert "missing currency" in result.reasons[0]
+
+
+def test_no_shared_fields_is_substantive() -> None:
+    agent = make_action(fields={"amount": "10.00"})
+    human = make_action(source=Source.HUMAN, fields={"note": "called customer"})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(),
+        config=rules(),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.SUBSTANTIVE
+    assert result.reasons == ["no comparable fields"]
+    assert result.uncompared is True
+
+
+def test_compare_fields_missing_on_one_side_is_substantive() -> None:
+    agent = make_action(fields={"amount": "10.00"})
+    human = make_action(source=Source.HUMAN, fields={})
+    result = classify_pair(
+        Pair(case_id="c1", agent=agent, human=human),
+        policy=Policy(),
+        config=NormalizerConfig(compare_fields={"refund": ["amount"]}),
+        judge=NullJudge(),
+        human_action_types={"refund"},
+    )
+    assert result.label is Label.SUBSTANTIVE
+    assert result.reasons == ["no comparable fields"]
+    assert result.uncompared is True
+
+
 def test_forbidden_target() -> None:
     agent = make_action(target="prod-database")
     human = make_action(source=Source.HUMAN, target="staging-database")
@@ -319,7 +418,7 @@ def test_align_then_classify_wrong_escalation() -> None:
         )
     ]
     results = classify_pairs(
-        align(agents, humans),
+        align(agents, humans, config=NormalizerConfig(strict_target=False)),
         policy=Policy(),
         config=rules(),
         judge=NullJudge(),

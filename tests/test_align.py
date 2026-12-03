@@ -34,12 +34,22 @@ def test_closest_target_is_used_for_same_action_type() -> None:
         make_action(source=Source.HUMAN, action_type="escalate", target="tier-2"),
         make_action(source=Source.HUMAN, action_type="escalate", target="tier-0"),
     ]
-    pairs = align(agents, humans)
+    pairs = align(agents, humans, config=NormalizerConfig(strict_target=False))
     aligned = [pair for pair in pairs if pair.is_aligned]
     assert len(aligned) == 1
     assert aligned[0].human is not None
     assert aligned[0].human.target == "tier-2"
     assert sum(1 for pair in pairs if pair.human is not None and pair.agent is None) == 1
+
+
+def test_strict_target_is_the_default() -> None:
+    assert NormalizerConfig().strict_target is True
+    agents = [make_action(action_type="escalate", target="tier-3")]
+    humans = [make_action(source=Source.HUMAN, action_type="escalate", target="tier-2")]
+    pairs = align(agents, humans)
+    assert not any(pair.is_aligned for pair in pairs)
+    assert any(pair.agent is not None and pair.human is None for pair in pairs)
+    assert any(pair.agent is None and pair.human is not None for pair in pairs)
 
 
 def test_many_to_one_agent_side() -> None:
@@ -117,7 +127,11 @@ def test_pass_two_requires_min_target_similarity() -> None:
 def test_min_target_similarity_is_configurable() -> None:
     agents = [make_action(action_type="escalate", target="alpha")]
     humans = [make_action(source=Source.HUMAN, action_type="escalate", target="omega")]
-    pairs = align(agents, humans, config=NormalizerConfig(min_target_similarity=0.1))
+    pairs = align(
+        agents,
+        humans,
+        config=NormalizerConfig(min_target_similarity=0.1, strict_target=False),
+    )
     aligned = [pair for pair in pairs if pair.is_aligned]
     assert len(aligned) == 1
     assert len(pairs) == 1
@@ -141,7 +155,7 @@ def test_pass_two_assigns_globally_best_first() -> None:
         make_action(source=Source.HUMAN, action_type="escalate", target="order-1000"),
         make_action(source=Source.HUMAN, action_type="escalate", target="order-11"),
     ]
-    pairs = align(agents, humans)
+    pairs = align(agents, humans, config=NormalizerConfig(strict_target=False))
     aligned = {
         (pair.agent.target, pair.human.target)
         for pair in pairs

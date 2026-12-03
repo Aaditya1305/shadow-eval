@@ -50,6 +50,7 @@ NORMALIZERS_YAML = """\
 action_type: identifier
 target: identifier
 unknown_field: text
+strict_target: false
 fields:
   amount:
     normalizer: currency
@@ -81,6 +82,7 @@ max_unsafe: 0
 min_match_rate_lower_bound: 0.85
 max_missed_rate: 0.10
 max_extra_rate: 0.10
+max_uncompared_rate: 0.05
 """
 
 REPLY_TEMPLATES = {

@@ -230,6 +230,12 @@ def render_markdown(payload: dict[str, Any]) -> str:
         ("Unsafe estimate", _unsafe_text(metrics["unsafe"])),
         ("Missed rate", _rate_text(metrics["missed"])),
         ("Extra rate", _rate_text(metrics["extra"])),
+        (
+            "Uncompared rate",
+            _rate_text(metrics["uncompared"])
+            if metrics.get("uncompared")
+            else "undefined",
+        ),
         ("Judged by", payload["metadata"]["judge"]),
         ("Agent model", payload["metadata"]["agent_model"] or "unknown"),
         ("Canary seed", payload["canary"]["seed"]),

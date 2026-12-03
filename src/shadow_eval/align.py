@@ -3,10 +3,12 @@
 Within a case, actions are matched in two passes:
 
 1. exact ``(action_type, target)`` matches, one-to-one in input order;
-2. remaining actions with the same ``action_type`` whose target similarity is at
-   least ``min_target_similarity`` (default 0.8). Candidate pairs are assigned
-   globally best-first rather than greedily in input order. With
-   ``strict_target`` enabled, pass 2 accepts only exact target matches.
+2. optional fuzzy matching for remaining actions with the same ``action_type``
+   whose target similarity is at least ``min_target_similarity`` (default 0.8).
+   Fuzzy matching is opt-in: ``strict_target`` defaults to true, which keeps
+   pass 2 limited to exact target matches. Set ``strict_target: false`` to
+   enable it. Candidate pairs are assigned globally best-first rather than
+   greedily in input order.
 
 Leftover agent actions are extras; leftover human actions are misses.
 """

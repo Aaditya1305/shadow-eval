@@ -159,6 +159,9 @@ def compute_metrics(
     )
     missed = rate_estimate(labels[Label.MISSED.value], human_actions)
     extra = rate_estimate(labels[Label.EXTRA.value], agent_actions)
+    uncompared = rate_estimate(
+        sum(1 for result in classified if result.uncompared), aligned_pairs
+    )
     cases = len({result.pair.case_id for result in classified})
     return Metrics(
         cases=cases,
@@ -170,6 +173,7 @@ def compute_metrics(
         unsafe=unsafe,
         missed=missed,
         extra=extra,
+        uncompared=uncompared,
         canary=canary_sample((result.pair.case_id for result in classified), seed),
         baseline=baseline,
     )

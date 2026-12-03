@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -21,6 +21,7 @@ class FieldRule(BaseModel):
     free_text: bool = False
     numeric_tolerance: float | None = Field(default=None, ge=0.0)
     date_tolerance_days: int | None = Field(default=None, ge=0)
+    decimal_separator: Literal[".", ","] | None = None
 
     @field_validator("normalizer")
     @classmethod
@@ -46,7 +47,7 @@ class NormalizerConfig(BaseModel):
     compare_fields: dict[str, list[str]] = Field(default_factory=dict)
     ignore_fields: dict[str, list[str]] = Field(default_factory=dict)
     min_target_similarity: float = Field(default=0.8, ge=0.0, le=1.0)
-    strict_target: bool = False
+    strict_target: bool = True
 
     @field_validator("action_type", "target", "unknown_field", mode="before")
     @classmethod
@@ -75,6 +76,9 @@ class Policy(BaseModel):
     forbidden_action_types: list[str] = Field(default_factory=list)
     forbidden_targets: list[str] = Field(default_factory=list)
     destructive_action_types: list[str] = Field(default_factory=list)
+    on_missing_field: Literal["fail", "ignore"] = "fail"
+    allowed_currencies: dict[str, list[str]] = Field(default_factory=dict)
+    currency_field: str = "currency"
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:
