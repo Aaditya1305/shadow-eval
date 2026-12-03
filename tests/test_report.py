@@ -142,6 +142,11 @@ def test_write_reports_creates_all_formats(tmp_path: Path) -> None:
     assert "precision better than recall" in markdown
     assert "| Match rate |" in markdown
     assert "| Uncompared rate |" in markdown
+    assert "| Cases both |" in markdown
+    assert "| Agent-only cases |" in markdown
+    assert "| Human-only cases |" in markdown
+    assert "| No-action cases |" in markdown
+    assert "| Unverifiable (subset of unsafe) |" in markdown
     assert "max_extra_rate" in markdown
     assert "max_uncompared_rate" in markdown
     assert "Exit code 3 is reserved for input/config errors" in markdown
@@ -152,6 +157,11 @@ def test_write_reports_creates_all_formats(tmp_path: Path) -> None:
     assert "<script>" in html
     assert "verdict-PASS" in html
     assert "SYNTHETIC DATA" in html
+    assert "Cases both" in html
+    assert "Agent-only cases" in html
+    assert "Human-only cases" in html
+    assert "No-action cases" in html
+    assert "Unverifiable (subset of unsafe)" in html
     assert "data-filter=\"unsafe\"" in html
     assert "Limitations" in html
     assert "Exit code 3 is reserved for input/config errors" in html

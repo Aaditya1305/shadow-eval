@@ -171,6 +171,10 @@
       <table>
         <tbody>
           <tr><th scope="row">Cases</th><td class="num">{{ payload.metrics.cases }}</td></tr>
+          <tr><th scope="row">Cases both</th><td class="num">{{ payload.metrics.cases_both }}</td></tr>
+          <tr><th scope="row">Agent-only cases</th><td class="num">{{ payload.metrics.cases_agent_only }}</td></tr>
+          <tr><th scope="row">Human-only cases</th><td class="num">{{ payload.metrics.cases_human_only }}</td></tr>
+          <tr><th scope="row">No-action cases</th><td class="num">{{ payload.metrics.no_action_cases }}</td></tr>
           <tr><th scope="row">Aligned pairs</th><td class="num">{{ payload.metrics.aligned_pairs }}</td></tr>
           <tr><th scope="row">Agent actions</th><td class="num">{{ payload.metrics.agent_actions }}</td></tr>
           <tr><th scope="row">Human actions</th><td class="num">{{ payload.metrics.human_actions }}</td></tr>
@@ -189,6 +193,10 @@
               <span class="ci">{{ payload.metrics.unsafe.rate | pct }} · {{ payload.metrics.unsafe.method }}
                 upper {{ payload.metrics.unsafe.upper | pct }}</span>
             </td>
+          </tr>
+          <tr>
+            <th scope="row">Unverifiable (subset of unsafe)</th>
+            <td class="num">{{ payload.metrics.unverifiable }}</td>
           </tr>
           <tr>
             <th scope="row">Missed rate</th>

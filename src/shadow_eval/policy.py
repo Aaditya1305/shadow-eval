@@ -53,7 +53,7 @@ def evaluate_policy(
             value = parse_amount(raw)
             if value is None:
                 reasons.append(
-                    f"cannot verify {field} {raw!r} <= {maximum} "
+                    f"unverifiable: cannot verify {field} {raw!r} <= {maximum} "
                     f"for action type {action.action_type!r}"
                 )
             elif value > Decimal(str(maximum)):

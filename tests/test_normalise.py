@@ -143,6 +143,38 @@ def test_normalise_action_uses_per_field_rules() -> None:
     assert normalised.raw == action.raw
 
 
+def test_case_id_is_stripped_nfc_and_digit_converted() -> None:
+    action = Action(
+        case_id=" Cafe\u0301 ١٢٣ ",
+        source=Source.AGENT,
+        action_type="refund",
+        target="order-1",
+    )
+    assert normalise_action(action, NormalizerConfig()).case_id == "Café 123"
+
+
+def test_case_id_int_is_coerced_to_text() -> None:
+    action = Action(
+        case_id=123,
+        source=Source.AGENT,
+        action_type="refund",
+        target="order-1",
+    )
+    assert normalise_action(action, NormalizerConfig()).case_id == "123"
+
+
+def test_case_id_text_keeps_case_and_identifier_lowercases() -> None:
+    action = Action(
+        case_id="Case-001",
+        source=Source.AGENT,
+        action_type="refund",
+        target="order-1",
+    )
+    assert normalise_action(action, NormalizerConfig()).case_id == "Case-001"
+    config = NormalizerConfig(case_id=FieldRule(normalizer="identifier"))
+    assert normalise_action(action, config).case_id == "case-001"
+
+
 def test_normalise_action_strips_and_lowercases_field_names() -> None:
     config = NormalizerConfig(fields={"amount": FieldRule(normalizer="currency")})
     action = Action(

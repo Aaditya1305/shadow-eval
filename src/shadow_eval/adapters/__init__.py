@@ -8,6 +8,7 @@ mapping and refuses to guess a case id.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from shadow_eval.adapters.csv_adapter import load_csv
@@ -17,6 +18,36 @@ from shadow_eval.exceptions import AdapterError
 from shadow_eval.models import LoadedInput, Source
 
 SUPPORTED_FORMATS = ("jsonl", "csv", "foreguard")
+
+
+def load_case_manifest(path: str | Path) -> list[str]:
+    """Read case ids from one-per-line text or JSONL records with ``case_id``."""
+
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise AdapterError(f"cannot read case manifest {path}: {exc}") from exc
+    case_ids: list[str] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            case_ids.append(line)
+            continue
+        if isinstance(data, dict):
+            if "case_id" not in data:
+                raise AdapterError(
+                    f"case manifest {path} has a JSON object without case_id"
+                )
+            case_ids.append(str(data["case_id"]))
+        elif isinstance(data, str):
+            case_ids.append(data)
+        else:
+            case_ids.append(line)
+    return case_ids
 
 
 def detect_format(path: str | Path) -> str:

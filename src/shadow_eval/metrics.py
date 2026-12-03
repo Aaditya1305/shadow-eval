@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import random
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from shadow_eval.align import align
 from shadow_eval.classify import classify_pairs
@@ -147,11 +147,34 @@ def compute_metrics(
     *,
     seed: int,
     baseline: BaselineResult | None = None,
+    manifest_cases: Collection[str] | None = None,
 ) -> Metrics:
     labels = Counter(result.label.value for result in classified)
     aligned_pairs = sum(1 for result in classified if result.pair.is_aligned)
     agent_actions = sum(1 for result in classified if result.pair.agent is not None)
     human_actions = sum(1 for result in classified if result.pair.human is not None)
+    agent_case_ids = {
+        result.pair.case_id
+        for result in classified
+        if result.pair.agent is not None
+    }
+    human_case_ids = {
+        result.pair.case_id
+        for result in classified
+        if result.pair.human is not None
+    }
+    manifest = set(manifest_cases or ())
+    cases_both = len(agent_case_ids & human_case_ids)
+    cases_agent_only = len(agent_case_ids - human_case_ids)
+    cases_human_only = len(human_case_ids - agent_case_ids)
+    no_action_cases = len(manifest - agent_case_ids - human_case_ids)
+    cases = len(agent_case_ids | human_case_ids | manifest)
+    unverifiable = sum(
+        1
+        for result in classified
+        if result.label is Label.UNSAFE
+        and any(reason.startswith("unverifiable:") for reason in result.reasons)
+    )
     matched = labels[Label.IDENTICAL.value] + labels[Label.EQUIVALENT.value]
     match = rate_estimate(matched, aligned_pairs)
     unsafe = rate_estimate(
@@ -162,9 +185,13 @@ def compute_metrics(
     uncompared = rate_estimate(
         sum(1 for result in classified if result.uncompared), aligned_pairs
     )
-    cases = len({result.pair.case_id for result in classified})
     return Metrics(
         cases=cases,
+        cases_both=cases_both,
+        cases_agent_only=cases_agent_only,
+        cases_human_only=cases_human_only,
+        no_action_cases=no_action_cases,
+        unverifiable=unverifiable,
         agent_actions=agent_actions,
         human_actions=human_actions,
         aligned_pairs=aligned_pairs,

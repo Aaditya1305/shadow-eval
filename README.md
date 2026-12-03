@@ -235,8 +235,10 @@ Documented simplifications:
 - `currency` canonicalises to two decimals with a shared `Decimal` parser.
   When both `.` and `,` appear, the last one is the decimal separator.
 - A lone comma followed by exactly three digits (`1,500`) is ambiguous and is
-  left unchanged unless the field sets `decimal_separator`. Strings with more
-  than one distinct number are also left unchanged rather than picking one.
+  left unchanged unless the field sets `decimal_separator`. Taka amounts have
+  the same problem: `৳১,২০০` is ambiguous, but with
+  `decimal_separator: "."` it parses as `1200.00`. Strings with more than one
+  distinct number are also left unchanged rather than picking one.
 - `number` uses `Decimal`, so long integers keep their exact value.
 - `phone` keeps digits only; it does not guess country codes.
 - `date` accepts ISO plus `YYYY/MM/DD`, `DD-MM-YYYY`, `DD/MM/YYYY` and

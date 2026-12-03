@@ -101,6 +101,9 @@ def run(
     baseline: Path | None = typer.Option(
         None, "--human2", help="Second human log for baseline"
     ),
+    cases: Path | None = typer.Option(
+        None, "--cases", help="Case manifest (one case_id per line or JSONL)"
+    ),
     agent_format: str = typer.Option("auto", "--agent-format"),
     human_format: str = typer.Option("auto", "--human-format"),
     baseline_format: str = typer.Option("auto", "--baseline-format"),
@@ -132,6 +135,7 @@ def run(
             case_id_field=case_id_field,
             case_map=case_map,
             csv_map=csv_map,
+            cases_path=cases,
         )
         report_paths = write_reports(result, out, redact=redact)
     except ShadowEvalError as exc:

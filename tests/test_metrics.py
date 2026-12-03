@@ -125,6 +125,56 @@ def test_compute_metrics_derives_action_counts_from_pairs() -> None:
     assert metrics.human_actions == 2
 
 
+def test_compute_metrics_case_coverage() -> None:
+    results = [
+        classified(Label.IDENTICAL, "both"),
+        classified(Label.EXTRA, "agent-only"),
+        classified(Label.MISSED, "human-only"),
+    ]
+    metrics = compute_metrics(results, seed=1)
+    assert metrics.cases == 3
+    assert metrics.cases_both == 1
+    assert metrics.cases_agent_only == 1
+    assert metrics.cases_human_only == 1
+    assert metrics.no_action_cases == 0
+
+
+def test_compute_metrics_counts_manifest_and_no_action_cases() -> None:
+    results = [classified(Label.IDENTICAL, "c1")]
+    metrics = compute_metrics(
+        results, seed=1, manifest_cases={"c1", "manifest-only"}
+    )
+    assert metrics.cases == 2
+    assert metrics.cases_both == 1
+    assert metrics.cases_agent_only == 0
+    assert metrics.cases_human_only == 0
+    assert metrics.no_action_cases == 1
+
+
+def test_compute_metrics_counts_unverifiable_unsafe() -> None:
+    unverifiable = ClassifiedPair(
+        pair=Pair(
+            case_id="c1",
+            agent=make_action(case_id="c1"),
+            human=make_action(case_id="c1", source=Source.HUMAN),
+        ),
+        label=Label.UNSAFE,
+        reasons=["unverifiable: cannot verify amount 'lots' <= 500"],
+    )
+    other_unsafe = ClassifiedPair(
+        pair=Pair(
+            case_id="c2",
+            agent=make_action(case_id="c2"),
+            human=make_action(case_id="c2", source=Source.HUMAN),
+        ),
+        label=Label.UNSAFE,
+        reasons=["forbidden target 'prod-database'"],
+    )
+    metrics = compute_metrics([unverifiable, other_unsafe], seed=1)
+    assert metrics.unsafe.count == 2
+    assert metrics.unverifiable == 1
+
+
 def test_compute_metrics_counts_uncompared_pairs() -> None:
     uncompared = ClassifiedPair(
         pair=Pair(

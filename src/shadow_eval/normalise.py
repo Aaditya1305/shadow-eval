@@ -232,6 +232,12 @@ def normalise_scalar(value: Scalar, rule: FieldRule) -> Scalar:
     return NORMALIZERS[rule.normalizer](value)
 
 
+def normalise_case_id(value: Scalar, config: NormalizerConfig) -> str:
+    """Normalise one case id with the configured case-id rule."""
+
+    return str(normalise_scalar(value, config.case_id) or "")
+
+
 def normalise_action(action: Action, config: NormalizerConfig) -> Action:
     """Return a copy of ``action`` with normalised type, target, fields and timestamp."""
 
@@ -243,6 +249,7 @@ def normalise_action(action: Action, config: NormalizerConfig) -> Action:
         )
     return action.model_copy(
         update={
+            "case_id": normalise_case_id(action.case_id, config),
             "action_type": str(
                 normalise_scalar(action.action_type, config.action_type) or ""
             ),

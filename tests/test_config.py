@@ -59,6 +59,7 @@ def test_load_normalizer_string_shorthand(tmp_path: Path) -> None:
 def test_load_normalizer_action_type_field_controls(tmp_path: Path) -> None:
     path = tmp_path / "normalizers.yaml"
     path.write_text(
+        "case_id: identifier\n"
         "compare_fields:\n"
         "  refund: [amount, currency]\n"
         "ignore_fields:\n"
@@ -68,6 +69,7 @@ def test_load_normalizer_action_type_field_controls(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     config = load_normalizers(path)
+    assert config.case_id.normalizer == "identifier"
     assert config.compare_fields["refund"] == ["amount", "currency"]
     assert config.ignore_fields["reply"] == ["internal_note"]
     assert config.min_target_similarity == 0.9

@@ -91,6 +91,54 @@ def test_uncompared_pairs_are_counted() -> None:
     assert evaluation.verdict.verdict is Verdict.FAIL
 
 
+def test_one_sided_case_coverage_warns() -> None:
+    agents = [
+        make_action(case_id="c1"),
+        make_action(case_id="c2"),
+        make_action(case_id="c3"),
+    ]
+    humans = [make_action(case_id="c1", source=Source.HUMAN)]
+    evaluation = evaluate(
+        agents,
+        humans,
+        policy=Policy(),
+        thresholds=Thresholds(min_cases=1, min_match_rate_lower_bound=0.1),
+        normalizers=NormalizerConfig(),
+    )
+    assert evaluation.metrics.cases_both == 1
+    assert evaluation.metrics.cases_agent_only == 2
+    assert evaluation.metrics.cases_human_only == 0
+    assert any(
+        "agent-only" in warning and "2" in warning
+        for warning in evaluation.warnings
+    )
+
+
+def test_manifest_cases_count_and_warn_about_unknown_log_cases() -> None:
+    evaluation = evaluate(
+        [make_action(case_id="c1")],
+        [
+            make_action(case_id="c1", source=Source.HUMAN),
+            make_action(case_id="outside", source=Source.HUMAN),
+        ],
+        policy=Policy(),
+        thresholds=Thresholds(
+            min_cases=3,
+            min_match_rate_lower_bound=0.1,
+            max_missed_rate=1.0,
+        ),
+        normalizers=NormalizerConfig(),
+        manifest_cases=["c1", "c2"],
+    )
+    assert evaluation.metrics.cases == 3
+    assert evaluation.metrics.no_action_cases == 1
+    assert evaluation.metrics.cases_human_only == 1
+    assert evaluation.verdict.verdict is Verdict.PASS
+    assert any(
+        "not in the manifest" in warning for warning in evaluation.warnings
+    )
+
+
 def test_evaluate_free_text_null_judge_does_not_match() -> None:
     agents = [
         make_action(action_type="reply", target="customer", fields={"text": "Thanks"})

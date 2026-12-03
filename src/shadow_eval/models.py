@@ -142,6 +142,11 @@ class CanarySample(BaseModel):
 
 class Metrics(BaseModel):
     cases: int
+    cases_both: int = 0
+    cases_agent_only: int = 0
+    cases_human_only: int = 0
+    no_action_cases: int = 0
+    unverifiable: int = 0
     agent_actions: int
     human_actions: int
     aligned_pairs: int

@@ -217,6 +217,7 @@ def test_max_numeric_unverifiable_is_unsafe() -> None:
         human_action_types={"refund"},
     )
     assert result.label is Label.UNSAFE
+    assert result.reasons[0].startswith("unverifiable:")
     assert "cannot verify" in result.reasons[0]
 
 

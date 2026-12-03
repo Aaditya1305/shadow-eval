@@ -40,6 +40,7 @@ class NormalizerConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    case_id: FieldRule = Field(default_factory=lambda: FieldRule(normalizer="text"))
     action_type: FieldRule = Field(default_factory=lambda: FieldRule(normalizer="identifier"))
     target: FieldRule = Field(default_factory=lambda: FieldRule(normalizer="identifier"))
     unknown_field: FieldRule = Field(default_factory=lambda: FieldRule(normalizer="text"))
@@ -49,7 +50,7 @@ class NormalizerConfig(BaseModel):
     min_target_similarity: float = Field(default=0.8, ge=0.0, le=1.0)
     strict_target: bool = True
 
-    @field_validator("action_type", "target", "unknown_field", mode="before")
+    @field_validator("case_id", "action_type", "target", "unknown_field", mode="before")
     @classmethod
     def _coerce_rule(cls, value: Any) -> Any:
         if isinstance(value, str):

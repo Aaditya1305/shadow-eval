@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from shadow_eval.adapters import load_input
+from shadow_eval.adapters import load_case_manifest, load_input
 from shadow_eval.exceptions import AdapterError, ExperimentalWarning
 from shadow_eval.models import Source
 
@@ -13,6 +13,15 @@ from shadow_eval.models import Source
 def write_jsonl(path: Path, records: list[dict]) -> Path:
     path.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
     return path
+
+
+def test_case_manifest_accepts_plain_lines_and_jsonl(tmp_path: Path) -> None:
+    path = tmp_path / "cases.txt"
+    path.write_text(
+        "  c1  \ncase-2\n\n{\"case_id\": \"c3\"}\n{\"case_id\": 4}\n",
+        encoding="utf-8",
+    )
+    assert load_case_manifest(path) == ["c1", "case-2", "c3", "4"]
 
 
 def test_jsonl_reads_actions_metadata_and_flat_fields(tmp_path: Path) -> None:

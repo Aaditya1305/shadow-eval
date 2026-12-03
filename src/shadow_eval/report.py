@@ -217,6 +217,10 @@ def render_markdown(payload: dict[str, Any]) -> str:
     lines.extend(["## Summary", "", "| Metric | Value |", "| --- | --- |"])
     rows = [
         ("Cases", metrics["cases"]),
+        ("Cases both", metrics["cases_both"]),
+        ("Agent-only cases", metrics["cases_agent_only"]),
+        ("Human-only cases", metrics["cases_human_only"]),
+        ("No-action cases", metrics["no_action_cases"]),
         ("Agent actions", metrics["agent_actions"]),
         ("Human actions", metrics["human_actions"]),
         ("Aligned pairs", metrics["aligned_pairs"]),
@@ -228,6 +232,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
         ("Unsafe", metrics["labels"]["unsafe"]),
         ("Match rate", _rate_text(metrics["match"])),
         ("Unsafe estimate", _unsafe_text(metrics["unsafe"])),
+        ("Unverifiable (subset of unsafe)", metrics["unverifiable"]),
         ("Missed rate", _rate_text(metrics["missed"])),
         ("Extra rate", _rate_text(metrics["extra"])),
         (

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from helpers import basic_files, write_jsonl
@@ -35,6 +36,38 @@ def test_run_writes_json_report_and_passes(tmp_path: Path) -> None:
     assert (tmp_path / "out" / "report.json").is_file()
     assert (tmp_path / "out" / "report.md").is_file()
     assert (tmp_path / "out" / "report.html").is_file()
+
+
+def test_run_with_cases_manifest_counts_no_action_cases(tmp_path: Path) -> None:
+    paths = basic_files(tmp_path)
+    cases = tmp_path / "cases.txt"
+    cases.write_text("c1\nc2\nc3\n", encoding="utf-8")
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--agent",
+            str(paths["agent"]),
+            "--human",
+            str(paths["human"]),
+            "--policy",
+            str(paths["policy"]),
+            "--thresholds",
+            str(paths["thresholds"]),
+            "--normalizers",
+            str(paths["normalizers"]),
+            "--cases",
+            str(cases),
+            "--out",
+            str(tmp_path / "out"),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(
+        (tmp_path / "out" / "report.json").read_text(encoding="utf-8")
+    )
+    assert payload["metrics"]["cases"] == 3
+    assert payload["metrics"]["no_action_cases"] == 1
 
 
 def test_run_returns_one_for_failing_verdict(tmp_path: Path) -> None:
