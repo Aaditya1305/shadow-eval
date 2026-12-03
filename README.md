@@ -1,5 +1,7 @@
 # shadow-eval
 
+[![CI](https://github.com/farhan-t-dev/shadow-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/farhan-t-dev/shadow-eval/actions/workflows/ci.yml)
+
 **Compare what an AI agent would have done with what humans actually did — and
 get an honest readiness verdict.**
 
