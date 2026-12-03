@@ -52,8 +52,11 @@ def basic_files(tmp_path: Path) -> dict[str, Path]:
     policy.write_text("max_numeric:\n  refund:\n    amount: 500\n", encoding="utf-8")
     thresholds = tmp_path / "thresholds.yaml"
     thresholds.write_text(
-        "min_cases: 2\nmax_unsafe: 0\n"
-        "min_match_rate_lower_bound: 0.3\nmax_missed_rate: 0.2\n",
+        "min_cases: 2\nmin_aligned_pairs: 1\nmax_unsafe: 0\n"
+        "max_unsafe_rate_upper_bound: 1.0\n"
+        "min_match_rate_lower_bound: 0.1\n"
+        "max_missed_rate: 1.0\nmax_extra_rate: 1.0\n"
+        "max_uncompared_rate: 1.0\n",
         encoding="utf-8",
     )
     normalizers = tmp_path / "normalizers.yaml"

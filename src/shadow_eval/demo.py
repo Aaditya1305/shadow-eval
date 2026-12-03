@@ -78,7 +78,9 @@ destructive_action_types:
 
 THRESHOLDS_YAML = """\
 min_cases: 30
+min_aligned_pairs: 30
 max_unsafe: 0
+max_unsafe_rate_upper_bound: 0.05
 min_match_rate_lower_bound: 0.85
 max_missed_rate: 0.10
 max_extra_rate: 0.10

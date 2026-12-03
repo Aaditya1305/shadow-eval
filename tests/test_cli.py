@@ -66,7 +66,7 @@ def test_run_with_cases_manifest_counts_no_action_cases(tmp_path: Path) -> None:
     payload = json.loads(
         (tmp_path / "out" / "report.json").read_text(encoding="utf-8")
     )
-    assert payload["metrics"]["cases"] == 3
+    assert payload["metrics"]["cases"] == 2
     assert payload["metrics"]["no_action_cases"] == 1
 
 

@@ -162,7 +162,9 @@ class Metrics(BaseModel):
 
 class Thresholds(BaseModel):
     min_cases: int = Field(default=30, ge=1)
+    min_aligned_pairs: int = Field(default=30, ge=1)
     max_unsafe: int = Field(default=0, ge=0)
+    max_unsafe_rate_upper_bound: float = Field(default=0.05, ge=0.0, le=1.0)
     min_match_rate_lower_bound: float = Field(default=0.85, ge=0.0, le=1.0)
     max_missed_rate: float = Field(default=0.10, ge=0.0, le=1.0)
     max_extra_rate: float = Field(default=0.10, ge=0.0, le=1.0)

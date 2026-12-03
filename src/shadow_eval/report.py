@@ -207,7 +207,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
     )
     lines.append("")
     if verdict["reasons"]:
-        lines.append("### Failing reasons")
+        lines.append("### Verdict reasons")
         lines.append("")
         lines.extend(f"- {reason}" for reason in verdict["reasons"])
     else:
@@ -216,7 +216,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
 
     lines.extend(["## Summary", "", "| Metric | Value |", "| --- | --- |"])
     rows = [
-        ("Cases", metrics["cases"]),
+        ("Cases with actions", metrics["cases"]),
         ("Cases both", metrics["cases_both"]),
         ("Agent-only cases", metrics["cases_agent_only"]),
         ("Human-only cases", metrics["cases_human_only"]),
@@ -247,6 +247,11 @@ def render_markdown(payload: dict[str, Any]) -> str:
     ]
     for label, value in rows:
         lines.append(f"| {_md(label)} | {_md(value)} |")
+    lines.append("")
+    lines.append(
+        "`Cases with actions` excludes no-action cases from a case manifest; "
+        "those are reported separately."
+    )
     lines.append("")
 
     baseline = metrics.get("baseline")

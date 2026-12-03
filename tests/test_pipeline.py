@@ -12,6 +12,21 @@ from shadow_eval.models import InputMetadata, Source, Verdict
 from shadow_eval.pipeline import evaluate, run_files
 
 
+def permissive(**overrides) -> Thresholds:
+    """Thresholds that keep tiny fixture samples conclusive."""
+    values = {
+        "min_cases": 1,
+        "min_aligned_pairs": 1,
+        "max_unsafe_rate_upper_bound": 1.0,
+        "min_match_rate_lower_bound": 0.1,
+        "max_missed_rate": 1.0,
+        "max_extra_rate": 1.0,
+        "max_uncompared_rate": 1.0,
+    }
+    values.update(overrides)
+    return Thresholds(**values)
+
+
 def test_evaluate_identical_actions() -> None:
     actions = [
         make_action(case_id="c1", action_type="reply", target="customer"),
@@ -27,7 +42,7 @@ def test_evaluate_identical_actions() -> None:
         actions,
         humans,
         policy=Policy(),
-        thresholds=Thresholds(min_cases=1, min_match_rate_lower_bound=0.1),
+        thresholds=permissive(),
         normalizers=NormalizerConfig(),
     )
     assert evaluation.metrics.labels["identical"] == 2
@@ -122,15 +137,11 @@ def test_manifest_cases_count_and_warn_about_unknown_log_cases() -> None:
             make_action(case_id="outside", source=Source.HUMAN),
         ],
         policy=Policy(),
-        thresholds=Thresholds(
-            min_cases=3,
-            min_match_rate_lower_bound=0.1,
-            max_missed_rate=1.0,
-        ),
+        thresholds=permissive(min_cases=2),
         normalizers=NormalizerConfig(),
         manifest_cases=["c1", "c2"],
     )
-    assert evaluation.metrics.cases == 3
+    assert evaluation.metrics.cases == 2
     assert evaluation.metrics.no_action_cases == 1
     assert evaluation.metrics.cases_human_only == 1
     assert evaluation.verdict.verdict is Verdict.PASS
@@ -190,7 +201,7 @@ def test_evaluate_with_demo_judge_equivalent() -> None:
         agents,
         humans,
         policy=Policy(),
-        thresholds=Thresholds(min_cases=1, min_match_rate_lower_bound=0.1),
+        thresholds=permissive(),
         normalizers=config,
         judge=DemoJudge(threshold=0.5),
         agent_metadata=InputMetadata(agent_model="agent-v1"),

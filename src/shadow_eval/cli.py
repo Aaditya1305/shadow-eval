@@ -59,7 +59,8 @@ def _print_verdict(result) -> None:
     metrics = evaluation.metrics
     typer.echo(f"Verdict: {verdict.verdict.value} (exit {verdict.exit_code})")
     typer.echo(
-        f"Cases: {metrics.cases} | aligned pairs: {metrics.aligned_pairs} | "
+        f"Cases with actions: {metrics.cases} | no-action cases: "
+        f"{metrics.no_action_cases} | aligned pairs: {metrics.aligned_pairs} | "
         f"agent actions: {metrics.agent_actions} | human actions: {metrics.human_actions}"
     )
     if metrics.match.rate is not None and metrics.match.lower is not None:

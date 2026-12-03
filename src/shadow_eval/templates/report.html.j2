@@ -151,7 +151,7 @@
     </div>
     <div>
       {% if payload.verdict.reasons %}
-      <p><strong>Failing reasons</strong></p>
+      <p><strong>Verdict reasons</strong></p>
       <ul>
         {% for reason in payload.verdict.reasons %}<li>{{ reason }}</li>{% endfor %}
       </ul>
@@ -170,7 +170,7 @@
       <h2>Summary</h2>
       <table>
         <tbody>
-          <tr><th scope="row">Cases</th><td class="num">{{ payload.metrics.cases }}</td></tr>
+          <tr><th scope="row">Cases with actions</th><td class="num">{{ payload.metrics.cases }}</td></tr>
           <tr><th scope="row">Cases both</th><td class="num">{{ payload.metrics.cases_both }}</td></tr>
           <tr><th scope="row">Agent-only cases</th><td class="num">{{ payload.metrics.cases_agent_only }}</td></tr>
           <tr><th scope="row">Human-only cases</th><td class="num">{{ payload.metrics.cases_human_only }}</td></tr>
@@ -226,6 +226,10 @@
           <tr><th scope="row">Canary seed</th><td class="num">{{ payload.canary.seed }}</td></tr>
         </tbody>
       </table>
+      <p class="exit-note">
+        Cases with actions excludes no-action cases from a case manifest; those
+        are reported separately.
+      </p>
     </div>
 
     <div class="panel">

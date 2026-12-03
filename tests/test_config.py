@@ -101,6 +101,31 @@ def test_thresholds_default_max_uncompared_rate() -> None:
     assert Thresholds().max_uncompared_rate == 0.05
 
 
+def test_thresholds_default_min_aligned_pairs() -> None:
+    from shadow_eval.models import Thresholds
+
+    assert Thresholds().min_aligned_pairs == 30
+
+
+def test_thresholds_default_max_unsafe_rate_upper_bound() -> None:
+    from shadow_eval.models import Thresholds
+
+    assert Thresholds().max_unsafe_rate_upper_bound == 0.05
+
+
+def test_load_thresholds_includes_interval_and_alignment_limits(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "thresholds.yaml"
+    path.write_text(
+        "min_aligned_pairs: 40\nmax_unsafe_rate_upper_bound: 0.02\n",
+        encoding="utf-8",
+    )
+    thresholds = load_thresholds(path)
+    assert thresholds.min_aligned_pairs == 40
+    assert thresholds.max_unsafe_rate_upper_bound == 0.02
+
+
 def test_field_rule_decimal_separator(tmp_path: Path) -> None:
     path = tmp_path / "normalizers.yaml"
     path.write_text(

@@ -24,7 +24,7 @@ are called out rather than presented as fact.
 ## Later milestones
 
 - Unsafe rate denominator is the number of agent actions evaluated — safety rules apply per action, and the rule-of-three needs an exposure count.
-- `INSUFFICIENT_DATA` takes precedence over `FAIL`, while all failing threshold reasons are still listed — small samples make pass/fail claims untrustworthy.
+- `FAIL` takes precedence over `INSUFFICIENT_DATA`, while all reasons are still listed; interval-straddling and undefined metrics map to `INSUFFICIENT_DATA` — small samples make pass/fail claims untrustworthy.
 - Free-text differences with `NullJudge` are labelled `substantive` with `unjudged: true` — the required label set has no separate "unjudged" label, and they must not count as matches.
 - A deterministic `DemoJudge` is used only by the synthetic demo — the demo needs an offline judge to exercise `equivalent`; it is documented as demo-only, not a general judge.
 - `shadow-eval demo` exits 0 after writing reports even when the demo verdict is `FAIL` — generation succeeded, and the failing verdict is the point of the demo.

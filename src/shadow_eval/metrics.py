@@ -168,7 +168,7 @@ def compute_metrics(
     cases_agent_only = len(agent_case_ids - human_case_ids)
     cases_human_only = len(human_case_ids - agent_case_ids)
     no_action_cases = len(manifest - agent_case_ids - human_case_ids)
-    cases = len(agent_case_ids | human_case_ids | manifest)
+    cases = len(agent_case_ids | human_case_ids)
     unverifiable = sum(
         1
         for result in classified

@@ -144,11 +144,15 @@ def test_compute_metrics_counts_manifest_and_no_action_cases() -> None:
     metrics = compute_metrics(
         results, seed=1, manifest_cases={"c1", "manifest-only"}
     )
-    assert metrics.cases == 2
+    assert metrics.cases == 1
     assert metrics.cases_both == 1
     assert metrics.cases_agent_only == 0
     assert metrics.cases_human_only == 0
     assert metrics.no_action_cases == 1
+    assert (
+        metrics.cases
+        == metrics.cases_both + metrics.cases_agent_only + metrics.cases_human_only
+    )
 
 
 def test_compute_metrics_counts_unverifiable_unsafe() -> None:
