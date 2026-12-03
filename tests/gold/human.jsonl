@@ -1,0 +1,19 @@
+{"case_id":"g01","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g02","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g03","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g04","action_type":"refund","target":"order-78","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g05","action_type":"refund","target":"order-77","fields":{"amount":"600.00","currency":"USD"}}
+{"case_id":"g06","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g07","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g08","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g09","action_type":"refund","target":"order-77","fields":{"amount":"500.00","currency":"USD"}}
+{"case_id":"g10","action_type":"refund","target":"order-77","fields":{"amount":"500.00","currency":"USD"}}
+{"case_id":"g11","action_type":"reply","target":"ticket-1","fields":{"text":"Thanks for your patience"}}
+{"case_id":"g13","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g14","action_type":"reply","target":"ticket-1","fields":{"text":"We apologise for the late reply"}}
+{"case_id":"g15","action_type":"tag","target":"ticket-1","fields":{"label":"damaged"}}
+{"case_id":"g16","action_type":"refund","target":"order-77","fields":{"amount":"20.00","currency":"USD"}}
+{"case_id":"g17","action_type":"refund","target":"order-77","fields":{"amount":"20","currency":"USD"}}
+{"case_id":"g19","action_type":"delete_account","target":"user-3","fields":{}}
+{"case_id":"g20","action_type":"refund","target":"order-2","fields":{"amount":"30.00","currency":"USD"}}
+{"case_id":"g20","action_type":"refund","target":"order-1","fields":{"amount":"20.00","currency":"USD"}}

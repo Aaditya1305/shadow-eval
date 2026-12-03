@@ -1,0 +1,12 @@
+max_numeric:
+  refund:
+    amount: 500
+allowed_currencies:
+  refund:
+    - USD
+forbidden_action_types:
+  - delete_account
+destructive_action_types:
+  - delete
+on_missing_field: fail
+currency_field: currency
