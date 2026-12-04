@@ -33,6 +33,24 @@ def test_load_policy_yaml(tmp_path: Path) -> None:
     assert policy.currency_field == "Currency"
 
 
+def test_load_policy_numeric_limits_and_repeats(tmp_path: Path) -> None:
+    path = tmp_path / "policy.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "min_numeric": {"refund": {"amount": 0.01}},
+                "max_total": {"refund": {"amount": 500}},
+                "max_repeats": {"refund": 1},
+            }
+        ),
+        encoding="utf-8",
+    )
+    policy = load_policy(path)
+    assert policy.min_numeric["refund"]["amount"] == 0.01
+    assert policy.max_total["refund"]["amount"] == 500
+    assert policy.max_repeats["refund"] == 1
+
+
 def test_policy_defaults_fail_on_missing_field() -> None:
     from shadow_eval.config import Policy
 

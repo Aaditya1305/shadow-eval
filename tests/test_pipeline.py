@@ -129,6 +129,34 @@ def test_one_sided_case_coverage_warns() -> None:
     )
 
 
+def test_case_id_leading_zero_match_warns_by_default() -> None:
+    evaluation = evaluate(
+        [make_action(case_id="007")],
+        [make_action(case_id="7", source=Source.HUMAN)],
+        policy=Policy(),
+        thresholds=permissive(),
+        normalizers=NormalizerConfig(),
+    )
+    assert [result.label.value for result in evaluation.pairs] == ["extra", "missed"]
+    assert any(
+        "leading zeros" in warning and "007" in warning
+        for warning in evaluation.warnings
+    )
+
+
+def test_case_id_strip_leading_zeros_unifies_and_suppresses_warning() -> None:
+    evaluation = evaluate(
+        [make_action(case_id="007")],
+        [make_action(case_id="7", source=Source.HUMAN)],
+        policy=Policy(),
+        thresholds=permissive(),
+        normalizers=NormalizerConfig(case_id_strip_leading_zeros=True),
+    )
+    assert {result.pair.case_id for result in evaluation.pairs} == {"7"}
+    assert [result.label.value for result in evaluation.pairs] == ["identical"]
+    assert not any("leading zeros" in warning for warning in evaluation.warnings)
+
+
 def test_manifest_cases_count_and_warn_about_unknown_log_cases() -> None:
     evaluation = evaluate(
         [make_action(case_id="c1")],

@@ -10,6 +10,7 @@ from shadow_eval.normalise import (
     convert_digits,
     date_distance_days,
     normalise_action,
+    normalise_case_id,
     normalise_currency,
     normalise_date,
     normalise_identifier,
@@ -173,6 +174,14 @@ def test_case_id_text_keeps_case_and_identifier_lowercases() -> None:
     assert normalise_action(action, NormalizerConfig()).case_id == "Case-001"
     config = NormalizerConfig(case_id=FieldRule(normalizer="identifier"))
     assert normalise_action(action, config).case_id == "case-001"
+
+
+def test_case_id_strip_leading_zeros_is_opt_in() -> None:
+    assert normalise_case_id("007", NormalizerConfig()) == "007"
+    config = NormalizerConfig(case_id_strip_leading_zeros=True)
+    assert normalise_case_id("007", config) == "7"
+    assert normalise_case_id("000", config) == "0"
+    assert normalise_case_id("r007", config) == "r007"
 
 
 def test_normalise_action_strips_and_lowercases_field_names() -> None:

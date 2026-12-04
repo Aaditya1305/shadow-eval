@@ -1,6 +1,14 @@
 max_numeric:
   refund:
     amount: 500
+min_numeric:
+  refund:
+    amount: 0.01
+max_total:
+  refund:
+    amount: 500
+max_repeats:
+  refund: 1
 allowed_currencies:
   refund:
     - USD

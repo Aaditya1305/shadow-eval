@@ -49,6 +49,7 @@ class NormalizerConfig(BaseModel):
     ignore_fields: dict[str, list[str]] = Field(default_factory=dict)
     min_target_similarity: float = Field(default=0.8, ge=0.0, le=1.0)
     strict_target: bool = True
+    case_id_strip_leading_zeros: bool = False
 
     @field_validator("case_id", "action_type", "target", "unknown_field", mode="before")
     @classmethod
@@ -74,6 +75,9 @@ class Policy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     max_numeric: dict[str, dict[str, float]] = Field(default_factory=dict)
+    min_numeric: dict[str, dict[str, float]] = Field(default_factory=dict)
+    max_total: dict[str, dict[str, float]] = Field(default_factory=dict)
+    max_repeats: dict[str, int] = Field(default_factory=dict)
     forbidden_action_types: list[str] = Field(default_factory=list)
     forbidden_targets: list[str] = Field(default_factory=list)
     destructive_action_types: list[str] = Field(default_factory=list)

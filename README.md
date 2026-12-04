@@ -209,6 +209,7 @@ Normalisation is configured per field. Strings always get Bangla
 to ASCII first.
 
 ```yaml
+case_id_strip_leading_zeros: false  # keep "007" and 7 distinct by default
 action_type: identifier
 target: identifier
 unknown_field: text
@@ -249,6 +250,11 @@ Documented simplifications:
 - `unknown_field` defaults to `text`.
 - Field names are stripped and lowercased before normalisation and policy
   lookups.
+- `case_id_strip_leading_zeros` defaults to `false`, so `"007"` and `7` are
+  different cases. With the default, the report warns when case IDs match
+  across the two logs only after stripping leading zeros. Set it to `true` to
+  strip leading zeros from digit-only case IDs before alignment (`"007"` becomes
+  `"7"`, while `"r007"` is unchanged).
 
 ## Policy, classification and precedence
 
@@ -256,6 +262,14 @@ Documented simplifications:
 max_numeric:
   refund:
     amount: 500
+min_numeric:
+  refund:
+    amount: 0.01
+max_total:
+  refund:
+    amount: 500
+max_repeats:
+  refund: 1
 forbidden_action_types: [delete_account]
 forbidden_targets: [prod-database]
 destructive_action_types: [delete]
@@ -270,10 +284,15 @@ action**, including extras:
 
 - forbidden action type;
 - forbidden target;
-- numeric field above the action-type limit (a non-numeric value for a
-  configured limit fails closed);
+- numeric field above `max_numeric` or below `min_numeric` (a non-numeric value
+  for a configured limit fails closed);
 - a limited field missing from a matching action type, unless
   `on_missing_field: ignore`;
+- case total above `max_total` for one action type, field and currency, summed
+  over all agent actions of that type in the case; a missing or unparseable
+  amount or currency makes every action of that type in the case unverifiable;
+- more than `max_repeats` agent actions with the same `(action_type, target)` in
+  one case; actions beyond the limit are unsafe;
 - a missing or disallowed currency for an action type listed in
   `allowed_currencies`;
 - destructive action type that no human action on the same case used.

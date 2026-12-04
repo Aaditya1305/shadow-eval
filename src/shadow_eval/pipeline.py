@@ -37,6 +37,43 @@ class RunResult:
     notes: list[str] = field(default_factory=list)
 
 
+def _strip_leading_zeros(case_id: str) -> str:
+    if case_id.isdigit():
+        return case_id.lstrip("0") or "0"
+    return case_id
+
+
+def _leading_zero_case_warning(
+    agent_actions: list[Action], human_actions: list[Action]
+) -> str | None:
+    agent_ids = {action.case_id for action in agent_actions}
+    human_ids = {action.case_id for action in human_actions}
+    humans_by_stripped: dict[str, set[str]] = {}
+    for human_id in human_ids:
+        humans_by_stripped.setdefault(_strip_leading_zeros(human_id), set()).add(
+            human_id
+        )
+
+    matches: list[str] = []
+    for agent_id in sorted(agent_ids):
+        if agent_id in human_ids:
+            continue
+        candidates = humans_by_stripped.get(_strip_leading_zeros(agent_id), set())
+        if any(candidate != agent_id for candidate in candidates):
+            matches.append(agent_id)
+
+    if not matches:
+        return None
+    preview = ", ".join(matches[:5])
+    if len(matches) > 5:
+        preview += f" and {len(matches) - 5} more"
+    return (
+        f"{len(matches)} case id(s) match across the logs only after stripping "
+        f"leading zeros: {preview}; set case_id_strip_leading_zeros: true to "
+        "unify them"
+    )
+
+
 def evaluate(
     agent_actions: list[Action],
     human_actions: list[Action],
@@ -89,6 +126,12 @@ def evaluate(
 
     agent_model = agent_metadata.agent_model or human_metadata.agent_model
     warnings = judge_warnings(judge, agent_model)
+    if not normalizers.case_id_strip_leading_zeros:
+        leading_zero_warning = _leading_zero_case_warning(
+            normalised_agents, normalised_humans
+        )
+        if leading_zero_warning:
+            warnings.append(leading_zero_warning)
     if baseline is not None and baseline.warning:
         warnings.append(baseline.warning)
     one_sided_count = sum(len(result.one_sided_fields) for result in classified)

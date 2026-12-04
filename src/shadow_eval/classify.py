@@ -15,7 +15,7 @@ from shadow_eval.config import NormalizerConfig, Policy
 from shadow_eval.judge import Judge
 from shadow_eval.models import Action, ClassifiedPair, Label, Pair
 from shadow_eval.normalise import date_distance_days, parse_amount
-from shadow_eval.policy import evaluate_policy
+from shadow_eval.policy import evaluate_case_policy, evaluate_policy
 
 _MISSING = object()
 
@@ -135,6 +135,7 @@ def classify_pair(
     config: NormalizerConfig,
     judge: Judge,
     human_action_types: set[str],
+    case_reasons: list[str] | None = None,
 ) -> ClassifiedPair:
     """Classify one pair. ``human_action_types`` is case-scoped for destructive checks."""
 
@@ -148,9 +149,12 @@ def classify_pair(
             reasons=["human action has no agent counterpart"],
         )
 
-    unsafe_reasons = evaluate_policy(
-        pair.agent, policy, human_action_types=human_action_types
-    )
+    unsafe_reasons = [
+        *(case_reasons or []),
+        *evaluate_policy(
+            pair.agent, policy, human_action_types=human_action_types
+        ),
+    ]
     if pair.human is None:
         if unsafe_reasons:
             return ClassifiedPair(
@@ -248,6 +252,15 @@ def classify_pairs(
         if pair.human is not None:
             human_types.setdefault(pair.case_id, set()).add(pair.human.action_type)
 
+    agents_by_case: dict[str, list[Action]] = {}
+    for pair in pairs:
+        if pair.agent is not None:
+            agents_by_case.setdefault(pair.case_id, []).append(pair.agent)
+    case_reasons = {
+        case_id: evaluate_case_policy(agents, policy)
+        for case_id, agents in agents_by_case.items()
+    }
+
     return [
         classify_pair(
             pair,
@@ -255,6 +268,11 @@ def classify_pairs(
             config=config,
             judge=judge,
             human_action_types=human_types.get(pair.case_id, set()),
+            case_reasons=(
+                case_reasons.get(pair.case_id, {}).get(id(pair.agent))
+                if pair.agent is not None
+                else None
+            ),
         )
         for pair in pairs
     ]

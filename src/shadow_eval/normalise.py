@@ -235,7 +235,10 @@ def normalise_scalar(value: Scalar, rule: FieldRule) -> Scalar:
 def normalise_case_id(value: Scalar, config: NormalizerConfig) -> str:
     """Normalise one case id with the configured case-id rule."""
 
-    return str(normalise_scalar(value, config.case_id) or "")
+    case_id = str(normalise_scalar(value, config.case_id) or "")
+    if config.case_id_strip_leading_zeros and case_id.isdigit():
+        return case_id.lstrip("0") or "0"
+    return case_id
 
 
 def normalise_action(action: Action, config: NormalizerConfig) -> Action:
